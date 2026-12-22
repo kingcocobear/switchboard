@@ -103,6 +103,10 @@ for v in js("[...document.querySelectorAll('.view')].map(s=>s.id)"):
     shot("screen-" + v)
 js("goHome()")
 
+feed = js("""new Promise(r=>{const old=window.onFeed;window.onFeed=(i,ok,t)=>{window.onFeed=old;r([ok,t.slice(0,300)])};
+Native.feed('t','https://news.google.com/rss/search?q=%22Springfield%22%20Illinois&hl=en-US&gl=US&ceid=US:en');setTimeout(()=>r([false,'timed out']),30000)})""")
+check("a real news feed can be read", feed[0] and "<rss" in feed[1], feed)
+
 seed = {"models": [{"id": "z", "name": "Buddy", "kind": "phone", "base": "http://127.0.0.1:1/v1", "model": "m"}], "cur": "z",
         "off": [], "turns": [], "looks": {"z": {"form": "wolf", "color": "#7f8da6", "inner": "#eef1f6", "size": 90, "x": 50, "y": 50}}}
 js(f"localStorage.setItem('switchboard',{json.dumps(json.dumps(seed))});location.reload()")

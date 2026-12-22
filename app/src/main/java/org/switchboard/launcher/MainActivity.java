@@ -19,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.AlarmClock;
+import android.provider.CalendarContract;
 import android.provider.OpenableColumns;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -43,6 +44,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -380,6 +385,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String readUpTo(InputStream in, int most) throws IOException {
+        try (InputStream i = in) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = i.read(buf)) > 0; ) {
+                o.write(buf, 0, n);
+                if (o.size() > most) throw new IOException("too big");
+            }
+            return new String(o.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private void feedReply(String id, boolean ok, String text) {
+        js("onFeed(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(text) + ")");
+    }
+
     private void reply(String id, int status, String text) {
         js("onReply(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(text) + ")");
     }
@@ -563,6 +584,56 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Reads a public news feed or calendar. No key or account is ever sent with it. */
+        @JavascriptInterface
+        public void feed(String id, String address) {
+            pool.execute(() -> {
+                try {
+                    URL url = new URL(address);
+                    boolean home = isPrivate(url.getHost());
+                    for (int hop = 0; hop < 6; hop++) {
+                        if (!url.getProtocol().matches("https?")) throw new IOException("not a web address");
+                        if (!home && isPrivate(url.getHost())) throw new IOException("a website pointed into the home network");
+                        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+                        try {
+                            c.setInstanceFollowRedirects(false);
+                            c.setConnectTimeout(15000);
+                            c.setReadTimeout(20000);
+                            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Switchboard");
+                            int status = c.getResponseCode();
+                            String next = c.getHeaderField("Location");
+                            if (status >= 300 && status < 400 && next != null) {
+                                url = new URL(url, next);
+                                continue;
+                            }
+                            if (status != 200) {
+                                feedReply(id, false, "that site answered with error " + status + ".");
+                                return;
+                            }
+                            feedReply(id, true, readUpTo(c.getInputStream(), 4_000_000));
+                            return;
+                        } finally {
+                            c.disconnect();
+                        }
+                    }
+                    feedReply(id, false, "that link goes in circles.");
+                } catch (Exception e) {
+                    feedReply(id, false, "that site couldn't be reached.");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openLink(String address) {
+            Uri u = Uri.parse(address);
+            if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme())) return;
+            try {
+                start(new Intent(Intent.ACTION_VIEW, u));
+            } catch (Exception e) {
+                js("onProblem('This phone has no web browser')");
+            }
+        }
+
         /** Runs one action the user has just approved. Each opens the phone's own app, which has the last word. */
         @JavascriptInterface
         public String act(String json) {
@@ -588,6 +659,18 @@ public class MainActivity extends Activity {
                         start(new Intent(AlarmClock.ACTION_SET_TIMER)
                                 .putExtra(AlarmClock.EXTRA_LENGTH, a.getInt("seconds")));
                         break;
+                    case "event": {
+                        String when = a.getString("start");
+                        boolean allDay = when.length() == 10;
+                        long at = allDay ? LocalDate.parse(when).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                                : LocalDateTime.parse(when).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                        start(new Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+                                .putExtra(CalendarContract.Events.TITLE, a.getString("title"))
+                                .putExtra(CalendarContract.Events.EVENT_LOCATION, a.optString("where"))
+                                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, at)
+                                .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay));
+                        break;
+                    }
                     case "maps":
                         start(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(a.getString("query")))));
                         break;

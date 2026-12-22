@@ -17,6 +17,7 @@ An Android home screen and assistant that works with any AI model. Plug in the o
 - Gives your AI a look: a glowing orb, a star system, a digital swirl, an animal, an anime character or a figure from history. You can choose it, the AI can, or both
 - Wakes you up: your character brings a giant alarm clock and rings until you press a button
 - Lets you pick a background color, or a slideshow of your own pictures that changes as often as you like
+- Tells you what’s coming up around town, from news topics you choose and event calendars you add, and lets your AI suggest things to do
 - Has a chair for your AI, so you can scroll together, with a timer if you want one
 - Puts your app and the assistant side by side on an unfolded or wide screen
 
