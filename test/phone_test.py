@@ -85,6 +85,24 @@ sh("locksettings set-disabled false")
 adb("logcat", "-c")
 sh(f"am start -n {PKG}/.MainActivity")
 check("app opens", wait(lambda: js("document.getElementById('home')?1:0"), 60), adb("logcat", "-d", "-t", "80"))
+# A finger tap on the first button, then every screen: each must really be visible, not just open.
+SEEN = """(()=>{const v=[...document.querySelectorAll('.view')].find(s=>!s.hidden);let n=0,h=0;
+for(const y of [.1,.3,.5,.7,.95])for(const x of [.1,.5,.9]){n++;const e=document.elementFromPoint(innerWidth*x,innerHeight*y);if(e&&v.contains(e))h++}
+return v.id+' '+h+'/'+n})()"""
+time.sleep(3)
+spot = js("(()=>{const r=document.getElementById('askbar').getBoundingClientRect();return [(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio]})()")
+inset = 128   # the emulated phone's status bar, above the page
+sh(f"input tap {int(spot[0])} {int(spot[1]) + inset}")
+time.sleep(2)
+shot("0-add-first-model")
+check("tapping Add your first model shows the form", js(SEEN) == "edit 15/15", js(SEEN))
+for v in js("[...document.querySelectorAll('.view')].map(s=>s.id)"):
+    js(f"go('{v}')")
+    time.sleep(.7)
+    check(f"screen '{v}' is visible", js(SEEN) == f"{v} 15/15", js(SEEN))
+    shot("screen-" + v)
+js("goHome()")
+
 seed = {"models": [{"id": "z", "name": "Buddy", "kind": "phone", "base": "http://127.0.0.1:1/v1", "model": "m"}], "cur": "z",
         "off": [], "turns": [], "looks": {"z": {"form": "wolf", "color": "#7f8da6", "inner": "#eef1f6", "size": 90, "x": 50, "y": 50}}}
 js(f"localStorage.setItem('switchboard',{json.dumps(json.dumps(seed))});location.reload()")
