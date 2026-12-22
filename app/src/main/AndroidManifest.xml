@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only Android 10 and 11 need this, to pass voice typing on to the phone's own speech service. See AssistSpeech. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" android:maxSdkVersion="30" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -19,6 +21,9 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
     <!-- Cleartext is on so the phone can reach a home server. MainActivity refuses to send keys that way outside a private network. -->

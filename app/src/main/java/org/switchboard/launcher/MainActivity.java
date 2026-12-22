@@ -71,8 +71,10 @@ public class MainActivity extends Activity {
     private static final int PAGE_FILES = 4;
     private static final int NOTIFY = 5;
     private static final int NOTIFY_EVENTS = 6;
+    private static final int VOICE_TYPING = 7;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    private final Bridge bridge = new Bridge();
     private WebView web;
     private SharedPreferences keys;
     private boolean pageReady;
@@ -124,7 +126,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        web.addJavascriptInterface(new Bridge(), "Native");
+        web.addJavascriptInterface(bridge, "Native");
         setContentView(web);
         web.loadUrl(PAGE);
     }
@@ -217,6 +219,11 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         super.onRequestPermissionsResult(request, names, results);
         if (request == NOTIFY) startWake();
+        if (request == VOICE_TYPING) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok) bridge.openAssistSettings();
+            else js("onProblem('Without the microphone, voice typing in other apps would stop working, so nothing was changed.')");
+        }
         if (request == NOTIFY_EVENTS) js("onAlerts(" + canNotify() + ")");
     }
 
@@ -523,6 +530,15 @@ public class MainActivity extends Activity {
         /** Android lists the assistant choice in different places, so try the closest one first. */
         @JavascriptInterface
         public void assistSettings() {
+            if (Build.VERSION.SDK_INT <= 30 && AssistSpeech.other(MainActivity.this) != null
+                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, VOICE_TYPING));
+                return;
+            }
+            openAssistSettings();
+        }
+
+        private void openAssistSettings() {
             for (String a : new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,
                     Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) {
                 try {
@@ -538,6 +554,11 @@ public class MainActivity extends Activity {
         public boolean isAssistant() {
             String s = Settings.Secure.getString(getContentResolver(), "assistant");
             return s != null && s.startsWith(getPackageName() + "/");
+        }
+
+        @JavascriptInterface
+        public boolean micFirst() {
+            return Build.VERSION.SDK_INT <= 30 && AssistSpeech.other(MainActivity.this) != null;
         }
 
         /** Asks Android to allow notifications if needed. The answer comes back in onAlerts. */

@@ -1141,7 +1141,7 @@ function drawVoice(){
   const seg=(box,list,now,set)=>$(box).replaceChildren(...list.map(([v,t])=>{const b=el('button',{textContent:t,onclick:()=>{set(v);store();draw()}});b.setAttribute('aria-pressed',v===now);return b}));
   seg('voicewhen',Object.entries(VOICE),S.voice||'mic',v=>{S.voice=v;if(v==='off')hush()});seg('voicespeed',SPEED,S.speed||1,v=>{S.speed=v});$('voicespeed').hidden=S.voice==='off';
   const on=N&&N.isAssistant&&N.isAssistant();
-  $('assisthow').textContent=on?'It’s on. Android takes a picture of the screen only when you hold the button, and nothing is sent until you ask. You can turn off the picture or the text in the same setting.':'To turn it on, choose Switchboard as your digital assistant app. This replaces Gemini or Google Assistant on that button.';
+  $('assisthow').textContent=on?'It’s on. Android takes a picture of the screen only when you hold the button, and nothing is sent until you ask. You can turn off the picture or the text in the same setting.':'To turn it on, choose Switchboard as your digital assistant app. This replaces Gemini or Google Assistant on that button.'+(N&&N.micFirst&&N.micFirst()?' On this version of Android it’s also asked to handle voice typing, so it needs the microphone permission to pass that on to your phone’s own speech service.':'');
   $('assistset').textContent=on?'Change that setting':'Open that setting';
 }
 $('assistset').onclick=()=>N?N.assistSettings():flash('Opens your phone’s assistant setting');
