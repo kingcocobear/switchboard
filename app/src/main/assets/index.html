@@ -37,6 +37,21 @@ h1,h2,p{margin:0}h1,h2,#date,#askbar{font-family:var(--h),system-ui,sans-serif}h
 </style>
 </head>
 <body>
+<div id="old" role="alert" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;padding:48px 24px;background:#fbeff0;color:#2c0a14;font-size:18px;overflow:auto">
+<h2>One update needed</h2><p style="margin:16px 0">Switchboard needs a newer version of Android System WebView. It’s a free Google update that shows web pages inside apps.</p>
+<button class="btn" id="oldget" style="width:100%;margin-bottom:12px">Get the update</button><button class="btn alt" id="oldhome" style="width:100%">Open phone settings</button>
+<p style="margin-top:16px;font-size:15px">After updating, restart the phone. To use your old home screen, open settings and choose it under Default apps.</p></div>
+<script>
+// Plain old JavaScript on purpose: this has to run where the rest of the page can't.
+if(!window.CSS||!CSS.supports('aspect-ratio','1')||!CSS.supports('inset','0')||!Element.prototype.replaceChildren){
+  window.tooOld=true;document.getElementById('old').style.display='block';
+  document.getElementById('oldget').onclick=function(){if(window.Native)Native.openLink('https://play.google.com/store/apps/details?id=com.google.android.webview')};
+  document.getElementById('oldhome').onclick=function(){if(window.Native)Native.phoneSettings()};
+  if(window.Alarm){   // the alarm must still be easy to stop
+    document.getElementById('old').innerHTML='<h2>Wake up!</h2><button class="btn" style="width:100%;min-height:72px;margin:24px 0 12px" onclick="Alarm.stop()">I’m up, stop ringing</button><button class="btn alt" style="width:100%" onclick="Alarm.snooze()">5 more minutes</button>';
+  }
+}
+</script>
 <div class="app">
 
 <style>
@@ -870,7 +885,7 @@ function system(m){
 }
 function split(text){
   const m=text.match(/^\s*ACTION:?\s*(\{.*\})\s*$/m);if(!m)return{text};
-  try{const a=JSON.parse(m[1]);if(!Object.hasOwn(ACTIONS,a.type)||S.off.includes(a.type))return{text:text.replace(m[0],'').trim()||'That action is turned off.'};
+  try{const a=JSON.parse(m[1]);if(!Object.keys(ACTIONS).includes(a.type)||S.off.includes(a.type))return{text:text.replace(m[0],'').trim()||'That action is turned off.'};
     if(a.type==='sms'){a.to=String(a.to||'').trim();delete a.who;if(a.to&&!/^\+?[\d\s().-]{3,}$/.test(a.to)){a.who=a.to;a.to=''}}
     if(a.type==='alarm'){a.hour=+a.hour;a.minute=+a.minute||0;if(!(a.hour>=0&&a.hour<24&&a.minute>=0&&a.minute<60))return{text}}
     if(a.type==='event'){a.title=line(a.title);a.where=line(a.where);a.start=String(a.start||'').slice(0,16);if(!a.title||!/^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(a.start)||isNaN(new Date(a.start)))return{text}}

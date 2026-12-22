@@ -85,6 +85,13 @@ sh("locksettings set-disabled false")
 adb("logcat", "-c")
 sh(f"am start -n {PKG}/.MainActivity")
 check("app opens", wait(lambda: js("document.getElementById('home')?1:0"), 60), adb("logcat", "-d", "-t", "80"))
+if js("!!window.tooOld"):   # this emulated phone's web engine is from 2020 and can't be updated here
+    check("an old web engine gets an explanation", js("getComputedStyle(document.getElementById('old')).display") == "block")
+    shot("old-webview")
+    js("document.getElementById('oldhome').click()")
+    check("settings can be reached", wait(lambda: "settings" in sh("dumpsys activity activities | grep ResumedActivity").lower(), 15))
+    sys.exit(f"{len(failed)} failed: {failed}" if failed else 0)
+
 # A finger tap on the first button, then every screen: each must really be visible, not just open.
 SEEN = """(()=>{const v=[...document.querySelectorAll('.view')].find(s=>!s.hidden);let n=0,h=0;
 for(const y of [.1,.3,.5,.7,.95])for(const x of [.1,.5,.9]){n++;const e=document.elementFromPoint(innerWidth*x,innerHeight*y);if(e&&v.contains(e))h++}

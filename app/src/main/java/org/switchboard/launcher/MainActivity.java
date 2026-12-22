@@ -557,6 +557,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void phoneSettings() {
+            start(new Intent(Settings.ACTION_SETTINGS));
+        }
+
+        @JavascriptInterface
         public boolean micFirst() {
             return Build.VERSION.SDK_INT <= 30 && AssistSpeech.other(MainActivity.this) != null;
         }
