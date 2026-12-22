@@ -7,8 +7,8 @@ android {
         applicationId "org.switchboard.launcher"
         minSdk 29
         targetSdk 34
-        versionCode 8
-        versionName "0.4.2-test"
+        versionCode 9
+        versionName "0.4.3-test"
     }
     // Official builds use the project's own key, so updates install over each other. Other builds use a debug key.
     if (System.getenv("SIGNING_FILE")) {

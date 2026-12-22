@@ -898,10 +898,11 @@ function call(m,path,body){
 window.onReply=(id,status,text)=>{
   const w=waiting[id];if(!w)return;delete waiting[id];
   let j=null;try{j=JSON.parse(text)}catch(e){}
+  if(Array.isArray(j)&&j[0]?.error)j=j[0];   // Gemini wraps its errors in a list
   if(status>=200&&status<300&&j)return w.ok(j);
   const msg=j&&j.error&&(j.error.message||j.error);
   if(id===listing)return w.no(new Error(status===0?'Couldn’t reach your home drive. Check that the computer is on and this phone is on your home Wi-Fi.':typeof msg==='string'?msg:'That address isn’t a Home Drive.'));
-  w.no(Object.assign(new Error(status===0?text:status===401||status===403?'The API key was refused. Check it under Models.':(typeof msg==='string'?msg:'The model server answered with error '+status+'.')),{status}));
+  w.no(Object.assign(new Error(status===0?text:status===401||status===403||/valid API key/i.test(msg)?'The API key was refused. Check it under Models.':status===429?'You’ve reached this model’s limit for now. Wait a minute and try again, or pick a lighter model. Free plans also have a daily limit.':[502,503,504,529].includes(status)?'That model is too busy right now. Try again in a minute.':(typeof msg==='string'?msg:'The model server answered with error '+status+'.')),{status}));
 };
 function sample(q,m){
   if(/how you look|like to look/i.test(q)&&S.who!=='me')return{a:'I stay home and keep watch, so a dragon.\nLOOK {"form":"dragon","size":70,"glow":45,"motion":20,"x":10,"y":100,"why":"Dragons guard things. I guard your files."}',b:'Small and quick suits me.\nLOOK {"form":"fox","size":40,"glow":60,"motion":80,"x":90,"y":40,"why":"Small and quick, and I live in your pocket."}'}[m.id]||'I’d like something soft with a warm center.\nLOOK {"color":"#ff8a66","inner":"#ffe9b8","points":8,"depth":18,"size":62,"glow":75,"motion":40,"why":"Soft edges and a warm middle feel right."}';
@@ -930,7 +931,7 @@ async function answer(t,m){
     const see=!!N&&!blind.has(m.id),msgs=messages(t,m,see),pic=msgs.some(x=>Array.isArray(x.content));let r,noted=false;
     try{r=await reply(m,msgs)}
     catch(e){   // many small models can't take pictures, so try again with only the words
-      if(!pic||!e.status||[401,403,408,429].includes(e.status))throw e;
+      if(!pic||!e.status||[401,403,408,429,502,503,504,529].includes(e.status)||/key was refused/.test(e.message))throw e;
       r=await reply(m,messages(t,m,false));blind.add(m.id);noted=true;
     }
     const {raw,cut}=r;
