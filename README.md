@@ -17,7 +17,9 @@ An Android home screen and assistant that works with any AI model. Plug in the o
 - Gives your AI a look: a glowing orb, a star system, a digital swirl, an animal, an anime character or a figure from history. You can choose it, the AI can, or both
 - Wakes you up: your character brings a giant alarm clock and rings until you press a button
 - Lets you pick a background color, or a slideshow of your own pictures that changes as often as you like
-- Tells you what’s coming up around town, from news topics you choose and event calendars you add, and lets your AI suggest things to do
+- Lets you hold the home button in any app and ask your AI about what’s on the screen
+- Reads answers out loud
+- Tells you what’s coming up around town, with alerts the evening before, from news topics you choose and event calendars you add, and lets your AI suggest things to do
 - Has a chair for your AI, so you can scroll together, with a timer if you want one
 - Puts your app and the assistant side by side on an unfolded or wide screen
 
@@ -60,6 +62,7 @@ From version 0.2.2, new versions install over the old one and keep your saved mo
 - Your questions go only to the models you choose. There are no accounts, ads or tracking.
 - API keys are encrypted with the phone's keystore. They are never sent over plain http outside your own network.
 - Chats are kept on the phone.
+- Your screen is captured only when you hold the home button. The picture and words stay in memory, and go to your chosen model only when you ask a question. Password boxes are left out of the words, but anything visible can be in the picture. Android blocks pictures of apps that forbid them, such as many banking apps.
 - Speech uses whichever speech service your phone has, which may be an online one.
 
 ## Work on it
@@ -70,7 +73,6 @@ To build it yourself, open the folder in Android Studio, or run `gradle assemble
 
 ## Not done yet
 
-- Asking about what's on the screen
 - Showing answers as they're written
 - The character sitting with you while you use other apps
 - Suggestions from your calendar

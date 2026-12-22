@@ -23,7 +23,10 @@ import android.provider.CalendarContract;
 import android.provider.OpenableColumns;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -67,12 +70,16 @@ public class MainActivity extends Activity {
     private static final int SAVE_TEXT = 3;
     private static final int PAGE_FILES = 4;
     private static final int NOTIFY = 5;
+    private static final int NOTIFY_EVENTS = 6;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private WebView web;
     private SharedPreferences keys;
     private boolean pageReady;
     private boolean openAsk;
+    private boolean openNews;
+    private TextToSpeech voice;
+    private boolean voiceReady;
     private String uploadTo; // home drive address for the file being picked; empty means Google Drive
     private String textToSave;
     private ValueCallback<Uri[]> pageFiles; // the page is waiting for fonts or pictures
@@ -83,6 +90,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         keys = getSharedPreferences("keys", MODE_PRIVATE);
         openAsk = isAssist(getIntent());
+        openNews = Alerts.NEWS.equals(getIntent().getAction());
         // only test builds can be inspected from a computer
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web = new WebView(this);
@@ -122,7 +130,7 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isAssist(Intent i) {
-        return i != null && Intent.ACTION_ASSIST.equals(i.getAction());
+        return i != null && (Intent.ACTION_ASSIST.equals(i.getAction()) || AssistSessions.SHOW.equals(i.getAction()));
     }
 
     @Override
@@ -130,7 +138,9 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (isAssist(i)) {
-            if (pageReady) js("openAsk()"); else openAsk = true;
+            if (pageReady) showAssist(); else openAsk = true;
+        } else if (Alerts.NEWS.equals(i.getAction())) {
+            if (pageReady) js("openNews()"); else openNews = true;
         } else if (pageReady) {
             js("goHome()");
         }
@@ -150,6 +160,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (voice != null) voice.shutdown();
         pool.shutdownNow();
         web.destroy();
         super.onDestroy();
@@ -206,6 +217,33 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         super.onRequestPermissionsResult(request, names, results);
         if (request == NOTIFY) startWake();
+        if (request == NOTIFY_EVENTS) js("onAlerts(" + canNotify() + ")");
+    }
+
+    /** Opens the chat, with the screen the user was looking at if Android shared it. */
+    private void showAssist() {
+        JSONObject screen = AssistSessions.take();
+        js(screen == null ? "openAsk()" : "onScreen(" + screen + ")");
+    }
+
+    // ---- Reading answers out loud, with the phone's own voice ----
+
+    private void sayNow(String text, float speed) {
+        voice.setSpeechRate(speed);
+        voice.stop();
+        int most = Math.min(TextToSpeech.getMaxSpeechInputLength() - 1, 3500), n = 0;
+        for (int from = 0; from < text.length(); n++) {
+            int to = Math.min(text.length(), from + most);
+            int space = to < text.length() ? text.lastIndexOf(' ', to) : to;
+            if (space > from) to = space;
+            boolean last = to >= text.length();
+            if (voice.speak(text.substring(from, to), n == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null,
+                    last ? "last" : "part") != TextToSpeech.SUCCESS) {
+                js("onSpoken('This phone could not read that out loud')");
+                return;
+            }
+            from = to;
+        }
     }
 
     private void js(String code) {
@@ -411,8 +449,9 @@ public class MainActivity extends Activity {
         public void ready() {
             runOnUiThread(() -> {
                 pageReady = true;
-                if (openAsk) js("openAsk()");
-                openAsk = false;
+                if (openAsk) showAssist();
+                else if (openNews) js("openNews()");
+                openAsk = openNews = false;
                 loadApps();
             });
         }
@@ -438,6 +477,84 @@ public class MainActivity extends Activity {
                     js("onProblem('This phone has no speech service installed')");
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void speak(String text, float speed) {
+            runOnUiThread(() -> {
+                if (voice != null && voiceReady) {
+                    sayNow(text, speed);
+                    return;
+                }
+                if (voice != null) voice.shutdown();
+                voice = new TextToSpeech(MainActivity.this, status -> runOnUiThread(() -> {
+                    voiceReady = status == TextToSpeech.SUCCESS;
+                    if (!voiceReady) {
+                        js("onSpoken('This phone has no voice installed for reading out loud')");
+                        return;
+                    }
+                    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String id) {
+                        }
+
+                        @Override
+                        public void onDone(String id) {
+                            if ("last".equals(id)) js("onSpoken('')");
+                        }
+
+                        @Override
+                        public void onError(String id) {
+                            js("onSpoken('This phone could not read that out loud')");
+                        }
+                    });
+                    sayNow(text, speed);
+                }));
+            });
+        }
+
+        @JavascriptInterface
+        public void hush() {
+            runOnUiThread(() -> {
+                if (voice != null) voice.stop();
+            });
+        }
+
+        /** Android lists the assistant choice in different places, so try the closest one first. */
+        @JavascriptInterface
+        public void assistSettings() {
+            for (String a : new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,
+                    Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) {
+                try {
+                    start(new Intent(a));
+                    return;
+                } catch (Exception ignored) {
+                    // this phone doesn't have that page
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public boolean isAssistant() {
+            String s = Settings.Secure.getString(getContentResolver(), "assistant");
+            return s != null && s.startsWith(getPackageName() + "/");
+        }
+
+        /** Asks Android to allow notifications if needed. The answer comes back in onAlerts. */
+        @JavascriptInterface
+        public void allowAlerts() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !canNotify()) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY_EVENTS);
+                } else {
+                    js("onAlerts(" + canNotify() + ")");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void planAlerts(String json) {
+            Alerts.plan(MainActivity.this, json);
         }
 
         @JavascriptInterface
