@@ -7,8 +7,23 @@ android {
         applicationId "org.switchboard.launcher"
         minSdk 29
         targetSdk 34
-        versionCode 3
-        versionName "0.2.1-test"
+        versionCode 4
+        versionName "0.2.2-test"
+    }
+    // Official builds use the project's own key, so updates install over each other. Other builds use a debug key.
+    if (System.getenv("SIGNING_FILE")) {
+        signingConfigs {
+            switchboard {
+                storeFile file(System.getenv("SIGNING_FILE"))
+                storeType "pkcs12"
+                storePassword System.getenv("SIGNING_PASS")
+                keyAlias "switchboard"
+                keyPassword System.getenv("SIGNING_PASS")
+            }
+        }
+        buildTypes {
+            debug { signingConfig signingConfigs.switchboard }
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

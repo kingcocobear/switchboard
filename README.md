@@ -52,7 +52,7 @@ Needs Android 10 or newer.
 
 To go back, choose your old home app in **Settings > Apps > Default apps > Home app**.
 
-Each build is signed with a temporary key, so uninstall the old version before you install a new one. That erases your saved models and keys.
+From version 0.2.2, new versions install over the old one and keep your saved models and keys. If you have an older version, uninstall it first. That erases what it saved.
 
 ## Privacy
 

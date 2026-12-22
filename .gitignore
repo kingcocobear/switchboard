@@ -4,4 +4,7 @@ local.properties
 .idea/
 *.iml
 *.jks
+*.p12
+*.pem
+pass.txt
 *.keystore
