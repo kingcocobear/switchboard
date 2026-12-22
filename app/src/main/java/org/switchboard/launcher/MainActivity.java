@@ -1,10 +1,13 @@
 package org.switchboard.launcher;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
@@ -12,6 +15,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.AlarmClock;
@@ -21,6 +25,8 @@ import android.security.keystore.KeyProperties;
 import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -49,11 +55,13 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /** The whole native side: a WebView for the interface, plus the few things a web page can't do. */
 public class MainActivity extends Activity {
-    private static final String PAGE = "file:///android_asset/index.html";
+    static final String PAGE = "file:///android_asset/index.html";
     private static final String GOOGLE_DRIVE = "com.google.android.apps.docs";
     private static final int SPEECH = 1;
     private static final int PICK_FILE = 2;
     private static final int SAVE_TEXT = 3;
+    private static final int PAGE_FILES = 4;
+    private static final int NOTIFY = 5;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private WebView web;
@@ -62,12 +70,16 @@ public class MainActivity extends Activity {
     private boolean openAsk;
     private String uploadTo; // home drive address for the file being picked; empty means Google Drive
     private String textToSave;
+    private ValueCallback<Uri[]> pageFiles; // the page is waiting for fonts or pictures
+    private int wakeAt; // minutes after midnight, while Android asks about notifications
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         keys = getSharedPreferences("keys", MODE_PRIVATE);
         openAsk = isAssist(getIntent());
+        // only test builds can be inspected from a computer
+        WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web = new WebView(this);
         web.setBackgroundColor(0xFF5A1A2B);
         web.getSettings().setJavaScriptEnabled(true);
@@ -77,6 +89,26 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !PAGE.equals(r.getUrl().toString());
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
+                if (pageFiles != null) pageFiles.onReceiveValue(null);
+                pageFiles = done;
+                String[] kinds = p.getAcceptTypes();
+                boolean pictures = kinds.length > 0 && kinds[0].startsWith("image/");
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(pictures ? "image/*" : "*/*")
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE),
+                            PAGE_FILES);
+                } catch (Exception e) {
+                    pageFiles = null;
+                    js("onProblem('This phone has no file picker')");
+                    return false;
+                }
+                return true;
             }
         });
         web.addJavascriptInterface(new Bridge(), "Native");
@@ -102,6 +134,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (RingService.ringing) start(new Intent(this, WakeActivity.class));
         if (pageReady) loadApps(); // picks up apps installed or removed meanwhile
     }
 
@@ -120,12 +153,54 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PAGE_FILES) { // must always be answered, even with nothing, or the page can't ask again
+            if (pageFiles != null) pageFiles.onReceiveValue(result == RESULT_OK ? picked(data) : null);
+            pageFiles = null;
+            return;
+        }
         if (result != RESULT_OK || data == null) return;
         if (request == PICK_FILE && data.getData() != null) sendFile(data.getData());
         if (request == SAVE_TEXT && data.getData() != null) writeText(data.getData());
         if (request != SPEECH) return;
         ArrayList<String> said = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if (said != null && !said.isEmpty()) js("onSpeech(" + JSONObject.quote(said.get(0)) + ")");
+    }
+
+    private static Uri[] picked(Intent data) {
+        if (data == null) return null;
+        ClipData many = data.getClipData();
+        if (many == null) return data.getData() == null ? null : new Uri[]{data.getData()};
+        Uri[] out = new Uri[many.getItemCount()];
+        for (int i = 0; i < out.length; i++) out[i] = many.getItemAt(i).getUri();
+        return out;
+    }
+
+    // ---- Wake-up call: see WakeUp, RingService and WakeActivity ----
+
+    private boolean canNotify() {
+        return getSystemService(NotificationManager.class).areNotificationsEnabled();
+    }
+
+    private void startWake() {
+        if (!canNotify()) {
+            js("onWake(false,'Not set. Allow notifications for Switchboard in Settings, so the alarm can show its buttons.')");
+            return;
+        }
+        if (!WakeUp.allowed(this)) {
+            js("onWake(false,'Not set. Allow alarms for Switchboard in Settings.')");
+            return;
+        }
+        WakeUp.set(this, wakeAt / 60, wakeAt % 60);
+        boolean full = Build.VERSION.SDK_INT < 34
+                || getSystemService(NotificationManager.class).canUseFullScreenIntent();
+        js(full ? "onWake(true,'Set. It rings every day at that time.')"
+                : "onWake(true,'Set. To see your character on the lock screen, allow full screen notifications for Switchboard in Settings.')");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request == NOTIFY) startWake();
     }
 
     private void js(String code) {
@@ -342,6 +417,24 @@ public class MainActivity extends Activity {
                     js("onProblem('This phone has no speech service installed')");
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void setWake(int hour, int minute) {
+            if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return;
+            runOnUiThread(() -> {
+                wakeAt = hour * 60 + minute;
+                if (Build.VERSION.SDK_INT >= 33 && !canNotify()) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+                } else {
+                    startWake();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void clearWake() {
+            WakeUp.clear(MainActivity.this);
         }
 
         @JavascriptInterface

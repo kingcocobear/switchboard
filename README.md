@@ -13,7 +13,11 @@ An Android home screen and assistant that works with any AI model. Plug in the o
 - Sends the same question to a second model so you can compare answers
 - Offers phone actions (texts, alarms, timers, maps, opening apps) and runs one only after you tap **Do it**
 - Keeps files where you choose: your own Google Drive, or a drive on your own computer
-- Has nine fonts, including Old English, for titles or for all text
+- Has nine fonts, including Old English, and lets you add your own font files
+- Gives your AI a look: a glowing orb, a star system, a digital swirl, an animal, an anime character or a figure from history. You can choose it, the AI can, or both
+- Wakes you up: your character brings a giant alarm clock and rings until you press a button
+- Lets you pick a background color, or a slideshow of your own pictures that changes as often as you like
+- Has a chair for your AI, so you can scroll together, with a timer if you want one
 - Puts your app and the assistant side by side on an unfolded or wide screen
 
 ## Models it can use
@@ -59,7 +63,7 @@ Each build is signed with a temporary key, so uninstall the old version before y
 
 ## Work on it
 
-The interface is one file, `app/src/main/assets/index.html`. Open it in a browser and it runs with sample answers. The native side is one file, `MainActivity.java`.
+The interface is one file, `app/src/main/assets/index.html`. Open it in a browser and it runs with sample answers. The native side is in `app/src/main/java`: `MainActivity.java` for the launcher, and three small files for the wake-up call.
 
 To build it yourself, open the folder in Android Studio, or run `gradle assembleDebug` with Gradle 8.9, JDK 17 and the Android SDK.
 
@@ -67,6 +71,9 @@ To build it yourself, open the folder in Android Studio, or run `gradle assemble
 
 - Asking about what's on the screen
 - Showing answers as they're written
+- The character sitting with you while you use other apps
+- Suggestions from your calendar
+- Full-body characters
 - Home screen widgets and folders
 - A signed release
 

@@ -1,0 +1,140 @@
+"""Runs Switchboard on an emulated phone: opens it, then sets, rings, snoozes and stops a real alarm."""
+import json, os, subprocess, sys, time, urllib.request
+import websocket
+
+PKG = "org.switchboard.launcher"
+os.makedirs("shots", exist_ok=True)
+failed = []
+
+
+def adb(*a):
+    return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=90).stdout
+
+
+def sh(cmd):
+    return adb("shell", cmd)
+
+
+def check(name, ok, extra=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  " + str(extra)[:600]), flush=True)
+    if not ok:
+        failed.append(name)
+
+
+def shot(name):
+    with open(f"shots/{name}.png", "wb") as f:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=60)
+
+
+def wait(fn, secs):
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            v = fn()
+            if v:
+                return v
+        except Exception:
+            pass
+        time.sleep(2)
+    return None
+
+
+def pages():
+    pid = sh(f"pidof {PKG}").strip()
+    adb("forward", "tcp:9222", f"localabstract:webview_devtools_remote_{pid}")
+    return json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=10))
+
+
+def js(code, page=None):
+    ws = websocket.create_connection((page or pages()[0])["webSocketDebuggerUrl"], timeout=30, suppress_origin=True)
+    try:
+        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate",
+                            "params": {"expression": code, "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
+        while True:
+            m = json.loads(ws.recv())
+            if m.get("id") == 1:
+                r = m["result"]
+                return r["result"].get("value") if "exceptionDetails" not in r else "ERROR " + json.dumps(r)[:500]
+    finally:
+        ws.close()
+
+
+def alarm_page():   # the lock screen window is the page that has Alarm and not Native
+    for p in pages():
+        if js("typeof Alarm", p) == "object":
+            return p
+
+
+def ringing():
+    return "RingService" in sh(f"dumpsys activity services {PKG}/.RingService") and "isForeground=true" in sh(f"dumpsys activity services {PKG}/.RingService")
+
+
+def set_alarm():
+    now = int(sh("date +%s"))
+    when = sh(f"date -d @{now + 75} +%H:%M").strip()
+    js("document.getElementById('wakeset').textContent==='Turn it off'&&document.getElementById('wakeset').click()")
+    js(f"document.getElementById('waket').value='{when}';document.getElementById('wakeset').click()")
+    time.sleep(2)
+    return when, js("document.getElementById('wakenote').textContent")
+
+
+apk = "app/build/outputs/apk/debug/app-debug.apk"
+adb("install", "-r", apk)
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+sh("locksettings set-disabled false")
+adb("logcat", "-c")
+sh(f"am start -n {PKG}/.MainActivity")
+check("app opens", wait(lambda: js("document.getElementById('home')?1:0"), 60), adb("logcat", "-d", "-t", "80"))
+seed = {"models": [{"id": "z", "name": "Buddy", "kind": "phone", "base": "http://127.0.0.1:1/v1", "model": "m"}], "cur": "z",
+        "off": [], "turns": [], "looks": {"z": {"form": "wolf", "color": "#7f8da6", "inner": "#eef1f6", "size": 90, "x": 50, "y": 50}}}
+js(f"localStorage.setItem('switchboard',{json.dumps(json.dumps(seed))});location.reload()")
+time.sleep(5)
+shot("1-home")
+check("character shows", js("document.querySelectorAll('#orb .hd').length") == 1)
+check("apps load", wait(lambda: js("document.querySelectorAll('#favs .ic').length") > 0, 30))
+check("fonts and pictures can be saved", js("""new Promise(r=>{const q=indexedDB.open('test',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');
+q.onsuccess=()=>{const t=q.result.transaction('f','readwrite');t.objectStore('f').put(new ArrayBuffer(9),'a');t.oncomplete=()=>r('ok');t.onerror=()=>r('no')};q.onerror=()=>r('no')})""") == "ok")
+js("document.getElementById('picfiles').click()")
+top = lambda: sh("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity'")
+check("picture picker opens", wait(lambda: "documentsui" in top().lower(), 20), top())
+shot("2-picker")
+sh("input keyevent 4")
+time.sleep(3)
+js("openAsk();goHome()")
+
+when, note = set_alarm()
+check("alarm is set", str(note).startswith("Set"), note)
+check("Android has it scheduled", PKG in sh("dumpsys alarm | grep -A3 'Next alarm clock'") or PKG in sh("dumpsys alarm | grep RTC_WAKEUP"))
+sh(f"am start -a android.settings.SETTINGS")
+time.sleep(2)
+sh("input keyevent 223")   # screen off, which also locks it
+check("alarm rings with the phone locked", wait(ringing, 170), sh(f"dumpsys activity services {PKG}"))
+time.sleep(5)
+shot("3-ringing")
+check("screen turned on", "mWakefulness=Awake" in sh("dumpsys power | grep mWakefulness"))
+check("character is on the lock screen", "WakeActivity" in top(), top())
+p = wait(alarm_page, 20)
+check("alarm page loads", p)
+if p:
+    check("lock screen page cannot reach apps or keys", js("typeof Native", p) == "undefined")
+    check("lock screen shows only the alarm", js("getComputedStyle(document.querySelector('.app')).visibility", p) == "hidden")
+    check("same character", js("document.querySelectorAll('#waker .hd').length", p) == 1)
+    js("document.getElementById('snooze').click()", p)
+check("snooze stops the ringing", wait(lambda: not ringing(), 15))
+check("still locked after snooze", "WakeActivity" not in top() and "MainActivity" not in top(), top())
+check("snooze is scheduled", PKG in sh("dumpsys alarm | grep RTC_WAKEUP"))
+
+sh("input keyevent 224; wm dismiss-keyguard")
+sh(f"am start -n {PKG}/.MainActivity")
+time.sleep(4)
+when, note = set_alarm()
+sh("am force-stop com.android.settings; input keyevent 223")
+check("rings a second time", wait(ringing, 170))
+time.sleep(4)
+p = wait(alarm_page, 20)
+if p:
+    js("document.getElementById('up').click()", p)
+check("I'm up stops it", p and wait(lambda: not ringing(), 15))
+log = adb("logcat", "-d", "-b", "crash")
+check("no crashes", PKG not in log, log[-1500:])
+sys.exit(f"{len(failed)} failed: {failed}" if failed else 0)
