@@ -1,0 +1,8 @@
+<resources>
+    <color name="wine">#5A1A2B</color>
+    <style name="Theme.Switchboard" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/wine</item>
+        <item name="android:statusBarColor">@color/wine</item>
+        <item name="android:navigationBarColor">@color/wine</item>
+    </style>
+</resources>

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switchboard</title>
+<meta name="claude:search" content="Switchboard, an Android home screen and assistant that works with any AI model. Plug in a model, ask it things, compare answers from two models and approve each phone action. Dark red screens with coloured patch cords, one colour per model. This is a preview with sample answers.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Onest;src:url(onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:manufacturing-consent;src:url(fonts/manufacturing-consent.woff2) format("woff2");font-display:swap}
+@font-face{font-family:pirata-one;src:url(fonts/pirata-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:cinzel;src:url(fonts/cinzel.woff2) format("woff2");font-display:swap}
+@font-face{font-family:special-elite;src:url(fonts/special-elite.woff2) format("woff2");font-display:swap}
+@font-face{font-family:orbitron;src:url(fonts/orbitron.woff2) format("woff2");font-display:swap}
+@font-face{font-family:caveat;src:url(fonts/caveat.woff2) format("woff2");font-display:swap}
+@font-face{font-family:bangers;src:url(fonts/bangers.woff2) format("woff2");font-display:swap}
+@font-face{font-family:atkinson-hyperlegible;src:url(fonts/atkinson-hyperlegible.woff2) format("woff2");font-display:swap}
+:root{--f:Onest;--h:Onest;color-scheme:light;--wine:#5a1a2b;--deep:#360d18;--paper:#fbeff0;--rose:#f1d3d7;--ink:#2c0a14;--soft:#6d3a47;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{font-synthesis:none;margin:0;background:var(--deep);color:#fff;font:16px/1.45 var(--f),system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,p{margin:0}h1,h2,#date,#askbar{font-family:var(--h),system-ui,sans-serif}h2{font-size:32px;line-height:1.1;font-weight:600}
+[hidden]{display:none!important}
+.app{height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr)}
+.view{grid-area:1/1;height:100%;overflow-y:auto;padding:28px 20px 20px;display:flex;flex-direction:column;gap:16px}
+.paper{background:var(--paper);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1}
+.btn{min-height:50px;padding:0 22px;border-radius:25px;font-weight:600;background:var(--wine);color:#fff}
+.btn.alt{background:var(--rose);color:var(--ink)}.btn.sun{background:var(--sun);color:var(--ink)}
+.link{flex:none;min-height:44px;font-weight:600;color:var(--wine);text-align:left}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;border:3px solid var(--ink)}
+@media(min-width:720px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.side{grid-column:2}#home{grid-column:1}.homebtn{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+#home{background:var(--wine);gap:14px}
+#clock{font-size:80px;line-height:1;font-weight:600;letter-spacing:-3px}
+#board{position:relative;flex:1 0 210px;margin:0 -20px;background:var(--deep)}
+#board svg{position:absolute;inset:0;width:100%;height:100%}
+#jacks{position:absolute;inset:18px 12px auto;display:flex;justify-content:space-around;align-items:flex-end}
+.jack{width:78px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.jack i{width:46px;height:46px;border-radius:50%;border:9px solid var(--c);background:#12030799}
+.jack[aria-pressed=true] i{background:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 6px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;line-height:1.2;overflow:hidden}
+.ic span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic img,.ic b{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;font-size:22px;background:var(--rose);color:var(--ink)}
+.ic img{background:none}
+#askbar{flex:1;height:60px;border-radius:30px;background:var(--sun);color:var(--ink);padding:0 22px;font-size:18px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.round{width:60px;height:60px;border-radius:50%;background:var(--paper);color:var(--ink);display:grid;place-items:center;flex:none}
+</style>
+<main class="view" id="home">
+<div><h1 id="clock">9:41</h1><p id="date" style="font-size:18px;font-weight:500;margin-top:6px"></p></div>
+<div id="board"><svg id="cords" aria-hidden="true"></svg><div id="jacks"></div></div>
+<div class="grid" id="favs"></div>
+<div class="row"><button id="askbar">Ask</button>
+<button class="round" id="toapps" aria-label="All apps"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg></button></div>
+</main>
+
+<style>
+#talk{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.me{align-self:flex-end;max-width:85%;padding:11px 16px;border-radius:20px 20px 6px 20px;background:var(--wine);color:#fff;overflow-wrap:anywhere}
+.ans{padding:16px 18px;border-radius:20px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.ans p{font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+.who{font-size:14px;font-weight:600}
+.act{padding:14px;border-radius:16px;background:var(--rose);display:flex;flex-direction:column;gap:10px;font-weight:600;overflow-wrap:anywhere}
+.idea{min-height:58px;padding:10px 18px;border-radius:20px;background:var(--rose);text-align:left;font-size:17px;font-weight:500}
+#say{flex:1;height:54px;border-radius:27px;border:2px solid var(--wine);background:#fff;padding:0 18px}
+#chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--rose);font-weight:600}
+</style>
+<section class="view side paper" id="ask" hidden>
+<div class="row"><button id="chip" class="row"></button><span class="grow"></span><button class="link" id="fresh">New chat</button></div>
+<div id="talk" aria-live="polite"></div>
+<p id="demo" style="font-size:14px;color:var(--soft)" hidden>Preview: these answers are samples. The Android app talks to real models.</p>
+<form class="row" id="f"><input id="say" aria-label="Your question" placeholder="Type a question" autocomplete="off">
+<button type="button" class="round" id="mic" aria-label="Speak" style="width:54px;height:54px;background:var(--rose)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button class="btn" style="height:54px">Ask</button></form>
+<button class="btn alt homebtn" data-go="home">Home</button>
+</section>
+
+<section class="view side" id="apps" hidden style="background:var(--deep)">
+<h2>All apps</h2>
+<input id="find" aria-label="Find an app" placeholder="Find an app" style="height:50px;border-radius:25px;border:0;padding:0 20px;background:var(--paper);color:var(--ink);flex:none">
+<div class="grid" id="all"></div><span class="grow"></span>
+<button class="btn sun" id="tofiles" style="flex:none">Your files</button>
+<button class="btn alt" data-go="models" style="flex:none">Models and settings</button>
+<button class="btn homebtn" data-go="home" style="flex:none">Home</button>
+</section>
+
+<style>
+.model{padding:14px 16px;border-radius:20px;background:#fff;display:flex;gap:12px;align-items:center;text-align:left;flex:1}
+.model[aria-pressed=true]{background:var(--wine);color:#fff}
+.model small{display:block;font-size:14px;overflow-wrap:anywhere}
+.font{min-height:60px;padding:8px 14px;border-radius:18px;background:#fff;font-size:21px;line-height:1.15}
+.font[aria-pressed=true]{background:var(--wine);color:#fff}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:50px;width:100%;text-align:left;border-bottom:1px solid #e3bcc3}
+.sw i{width:50px;height:30px;border-radius:15px;background:#93717a;padding:3px;display:flex;flex:none}
+.sw i::after{content:"";width:24px;height:24px;border-radius:50%;background:#fff}
+.sw[aria-checked=true] i{background:var(--wine);justify-content:flex-end}
+label{display:block;font-weight:600}
+label input,label select{display:block;width:100%;height:50px;margin-top:6px;border-radius:14px;border:2px solid var(--soft);background:#fff;padding:0 14px;font-weight:400}
+</style>
+<section class="view side paper" id="models" hidden>
+<h2>Models</h2>
+<div id="mlist" style="display:flex;flex-direction:column;gap:8px"></div>
+<button class="btn sun" id="add" style="flex:none">Add a model</button>
+<div><p style="font-size:18px;font-weight:600;margin-top:8px">What a model can ask to do</p>
+<p style="font-size:14px;color:var(--soft)">You still approve every action. Turn one off and it’s never offered.</p>
+<div id="perms"></div></div>
+<div><p style="font-size:18px;font-weight:600;margin:8px 0">Font</p>
+<div id="fonts" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
+<div id="fall"></div></div>
+<button class="btn alt homebtn" data-go="home" style="flex:none">Home</button>
+</section>
+
+<style>
+#pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pick button{padding:14px 16px;border-radius:20px;background:#fff;text-align:left}
+#pick button[aria-pressed=true]{background:var(--wine);color:#fff}
+#pick small{display:block;font-size:14px;line-height:1.3;margin-top:2px}
+.file{display:flex;gap:12px;align-items:center;width:100%;min-height:54px;padding:8px 0;text-align:left;border-bottom:1px solid #e3bcc3;overflow-wrap:anywhere}
+.file svg{flex:none}.file small{font-size:14px;color:var(--soft);white-space:nowrap}
+</style>
+<section class="view side paper" id="files" hidden>
+<h2>Your files</h2>
+<div id="pick"></div>
+<div id="gbox" style="display:flex;flex-direction:column;gap:10px"><p>Uses the Google Drive app and account already on this phone. Switchboard never sees your Google password.</p>
+<button class="btn sun" id="gopen">Open Google Drive</button></div>
+<div id="hset" style="display:flex;flex-direction:column;gap:12px"><p>Files stay on your own computer. Run Home Drive there, then copy in the address and code it shows.</p>
+<label for="haddr">Address<input id="haddr" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.50:8765"></label>
+<label for="hcode">Access code<input id="hcode" type="password" autocomplete="off"></label>
+<button class="btn sun" id="hsave">Connect</button></div>
+<div id="hbox"><div class="row"><button class="link" id="hup">Back</button><b class="grow" id="hpath"></b><button class="link" id="hchange">Change</button></div><div id="hlist"></div></div>
+<p id="fnote" role="status" style="font-weight:600"></p>
+<span class="grow"></span>
+<div class="row" id="fadd"><button class="btn grow" id="fup">Add a file</button><button class="btn alt grow" id="fchats">Save my chats</button></div>
+<button class="btn alt homebtn" data-go="home" style="flex:none">Home</button>
+</section>
+
+<section class="view side paper" id="edit" hidden>
+<h2 id="etitle">Add a model</h2>
+<label for="kind">Where is it?<select id="kind"></select></label>
+<p id="hint" style="font-size:15px;color:var(--soft)"></p>
+<label for="ename">Name to show<input id="ename" maxlength="24" autocomplete="off"></label>
+<label for="base">Address<input id="base" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label for="key">API key<input id="key" type="password" autocomplete="off"></label>
+<label for="mid">Model<input id="mid" list="mids" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Type it or load the list"><datalist id="mids"></datalist></label>
+<button class="link" id="load">Load the model list</button>
+<p id="note" role="status" style="font-weight:600"></p>
+<div class="row"><button class="btn grow" id="save">Save</button><button class="btn alt grow" data-go="models">Cancel</button></div>
+<button class="link" id="del">Remove this model</button>
+</section>
+</div>
+
+<script>
+{
+const N = window.Native;            // the Android bridge; missing in a browser, where samples are used
+const $ = i => document.getElementById(i);
+const COLORS = ['#ffd23f','#7cc6fe','#ff8a66','#8fe0b0','#ffa3c7','#c9b2ff'];
+const KINDS = {
+  server:{label:'My home server',base:'http://192.168.1.50:11434/v1',api:'openai',hint:'Ollama, LM Studio or llama.cpp on your own computer. Change the address to match it.'},
+  phone:{label:'This phone',base:'http://127.0.0.1:11434/v1',api:'openai',hint:'A model server running on the phone itself, such as Ollama inside Termux.'},
+  anthropic:{label:'Claude (Anthropic)',base:'https://api.anthropic.com/v1',api:'anthropic',hint:'Needs an Anthropic API key.'},
+  openai:{label:'OpenAI',base:'https://api.openai.com/v1',api:'openai',hint:'Needs an OpenAI API key.'},
+  gemini:{label:'Gemini (Google)',base:'https://generativelanguage.googleapis.com/v1beta/openai',api:'openai',hint:'Needs a Gemini API key.'},
+  openrouter:{label:'OpenRouter',base:'https://openrouter.ai/api/v1',api:'openai',hint:'One key that reaches models from many companies.'},
+  custom:{label:'Something else',base:'https://',api:'openai',hint:'Any service that accepts OpenAI-style requests.'}
+};
+const ACTIONS = {sms:'Write a text',dial:'Dial a number',alarm:'Set an alarm',timer:'Start a timer',open_app:'Open an app',maps:'Look up a place',search:'Search the web'};
+const FONTS = [['Onest', 'Standard'], ['manufacturing-consent', 'Old English'], ['pirata-one', 'Pirate'], ['cinzel', 'Stone carving'], ['special-elite', 'Typewriter'], ['orbitron', 'Sci-fi'], ['caveat', 'Handwriting'], ['bangers', 'Comic book'], ['atkinson-hyperlegible', 'Easy to read']];
+const DEMO = {
+  models:[{id:'a',name:'Home server',kind:'server',base:KINDS.server.base,model:'your-open-model'},{id:'b',name:'Phone',kind:'phone',base:KINDS.phone.base,model:'small-model'},{id:'c',name:'Claude',kind:'anthropic',base:KINDS.anthropic.base,model:'your-claude-model'},{id:'d',name:'OpenRouter',kind:'openrouter',base:KINDS.openrouter.base,model:'any-model'}],
+  apps:['Phone','Messages','Camera','Browser','Photos','Calendar','Clock','Files','Maps','Music','Notes','Settings'].map(n=>({p:n,label:n}))
+};
+let S = {models:N?[]:DEMO.models,cur:N?null:'a',off:[],turns:[]};
+try{const x=JSON.parse(localStorage.getItem('switchboard')||'null');if(x&&Array.isArray(x.models))S={...S,...x}}catch(e){}
+if(!N&&!S.home){S.drive='home';S.home='http://192.168.1.50:8765'}
+const store=()=>{try{localStorage.setItem('switchboard',JSON.stringify({...S,turns:S.turns.slice(-30)}))}catch(e){}};
+let apps=N?[]:DEMO.apps, view='home', editing=null, seq=0;
+const waiting={};
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const k in props)k in e?e[k]=props[k]:e.setAttribute(k,props[k]);e.append(...kids);return e};
+const current=()=>S.models.find(m=>m.id===S.cur)||S.models[0];
+const color=id=>COLORS[Math.max(0,S.models.findIndex(m=>m.id===id))%COLORS.length];
+const dot=id=>{const d=el('span',{className:'dot'});d.style.background=color(id);return d};
+
+function go(v){
+  const wide=matchMedia('(min-width:720px)').matches;
+  if(v==='home'&&wide)v='ask';
+  view=v;
+  for(const s of document.querySelectorAll('.view'))s.hidden=s.id!==v&&!(wide&&s.id==='home');
+  draw();
+}
+window.openAsk=()=>go('ask');
+window.goHome=()=>go('home');
+window.goBack=()=>view==='files'&&S.drive==='home'&&here?up():go(view==='edit'?'models':view==='models'||view==='files'?'apps':'home');
+
+function clock(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'');$('date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}
+
+function icon(a){
+  const pic=a.icon?el('img',{src:'data:image/png;base64,'+a.icon,alt:''}):el('b',{textContent:a.label[0]});
+  return el('button',{className:'ic',onclick:()=>N?N.launch(a.p):flash('Opens '+a.label+' on a real phone')},pic,el('span',{textContent:a.label}));
+}
+function flash(t){const o=document.querySelector('.toast');if(o)o.remove();const e=el('div',{className:'toast',role:'status',textContent:t});e.style.cssText='position:fixed;left:20px;right:20px;top:20px;z-index:9;padding:14px 18px;border-radius:18px;background:#fff;color:#2c0a14;font-weight:600;text-align:center';document.body.append(e);setTimeout(()=>e.remove(),2200)}
+
+function cords(){
+  const b=$('board').getBoundingClientRect(),svg=$('cords');if(!b.width)return;
+  svg.setAttribute('viewBox',`0 0 ${b.width} ${b.height}`);
+  svg.replaceChildren(...[...document.querySelectorAll('.jack')].map((j,i,all)=>{
+    const r=j.lastChild.getBoundingClientRect(),x=r.x-b.x+r.width/2,y=r.y-b.y+r.height/2,on=j.getAttribute('aria-pressed')==='true';
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path'),h=b.height,mid=b.width/2;
+    // the plugged-in cord runs up from the Ask bar; the others hang loose
+    p.setAttribute('d',on?`M${mid} ${h+10} C${mid} ${h*.6} ${x} ${h*.95} ${x} ${y}`:`M${x-18} ${h+10} C${x-26} ${h*.8} ${x+20} ${h*.84} ${x+8} ${h*.7}`);
+    p.setAttribute('stroke',j.style.getPropertyValue('--c'));p.setAttribute('stroke-width',on?13:9);p.setAttribute('fill','none');p.setAttribute('stroke-linecap','round');
+    return p}));
+}
+function draw(){
+  const m=current();
+  $('askbar').textContent=m?'Ask '+m.name:'Add your first model';
+  $('jacks').replaceChildren(...S.models.slice(0,4).map(x=>{const j=el('button',{className:'jack',onclick:()=>{S.cur=x.id;store();draw()}},el('span',{textContent:x.name}),el('i'));j.setAttribute('aria-pressed',x===m);j.style.setProperty('--c',color(x.id));return j}));
+  $('favs').replaceChildren(...apps.slice(0,innerHeight>760?8:4).map(icon));
+  const q=$('find').value.toLowerCase();
+  $('all').replaceChildren(...apps.filter(a=>a.label.toLowerCase().includes(q)).map(icon));
+  $('chip').replaceChildren(...(m?[dot(m.id),m.name]:['Add a model']));
+  $('mlist').replaceChildren(...S.models.map(x=>{
+    const b=el('button',{className:'model',onclick:()=>{S.cur=x.id;store();draw()}},dot(x.id),el('span',{className:'grow'},el('b',{textContent:x.name}),el('small',{textContent:x.model})));
+    b.setAttribute('aria-pressed',x===m);
+    return el('div',{className:'row'},b,el('button',{className:'link',textContent:'Edit',ariaLabel:'Edit '+x.name,onclick:()=>edit(x)}));
+  }));
+  $('perms').replaceChildren(...Object.entries(ACTIONS).map(([k,t])=>{const on=!S.off.includes(k),b=el('button',{className:'sw',onclick:()=>{S.off=on?[...S.off,k]:S.off.filter(o=>o!==k);store();draw()}},el('span',{textContent:t}),el('i'));b.setAttribute('role','switch');b.setAttribute('aria-checked',on);return b}));
+  const f=FONTS.some(x=>x[0]===S.font)?S.font:'Onest',root=document.documentElement.style;
+  root.setProperty('--h',f);root.setProperty('--f',S.fontAll?f:'Onest');
+  $('fonts').replaceChildren(...FONTS.map(([k,t])=>{const b=el('button',{className:'font',textContent:t,onclick:()=>{S.font=k;store();draw()}});b.style.fontFamily=k;b.setAttribute('aria-pressed',k===f);return b}));
+  const fa=el('button',{className:'sw',onclick:()=>{S.fontAll=!S.fontAll;store();draw()}},el('span',{textContent:'Use it for all text'}),el('i'));fa.setAttribute('role','switch');fa.setAttribute('aria-checked',!!S.fontAll);$('fall').replaceChildren(fa);
+  $('demo').hidden=!!N;
+  talk();cords();
+}
+
+function describe(a){
+  return {sms:`Text${a.to?' '+a.to:''}: “${a.body||''}”${a.who?`. You’ll pick ${a.who} in your messages app.`:''}`,dial:`Dial ${a.number}`,alarm:`Alarm at ${a.hour%12||12}:${String(a.minute||0).padStart(2,'0')} ${a.hour<12?'AM':'PM'}${a.label?', '+a.label:''}`,timer:`Timer for ${a.seconds>=60?Math.round(a.seconds/6)/10+' min':a.seconds+' sec'}`,open_app:`Open ${a.name}`,maps:`Look up ${a.query} on the map`,search:`Search the web for “${a.query}”`}[a.type];
+}
+function talk(){
+  const box=$('talk');
+  if(!S.turns.length){
+    box.replaceChildren(el('h2',{textContent:'What do you need?'}),...['Text Sam that I’m running 10 minutes late','Wake me up at 6:30','Explain how a hinge spring works'].map(t=>el('button',{className:'idea',textContent:t,onclick:()=>ask(t)})));
+    return;
+  }
+  box.replaceChildren(...S.turns.flatMap((t,ti)=>{
+    const last=ti===S.turns.length-1,busy=t.answers.some(a=>a.busy),out=[el('div',{className:'me',textContent:t.q})];
+    for(const a of t.answers){
+      const card=el('div',{className:'ans'},el('div',{className:'row who'},dot(a.mid),a.name),el('p',{textContent:a.busy?'Thinking…':a.text}));
+      if(a.action){
+        const act=el('div',{className:'act'},el('span',{textContent:describe(a.action)}));
+        if(a.done)act.append(el('span',{textContent:a.done,style:'font-weight:500'}));
+        else act.append(el('div',{className:'row'},el('button',{className:'btn grow',textContent:'Do it',onclick:()=>{const r=N?N.act(JSON.stringify(a.action)):'ok';a.done=r==='ok'?(N?'Handed to the app':'On a real phone, this opens the app'):r;store();draw()}}),el('button',{className:'btn alt grow',textContent:'No',style:'background:#fff',onclick:()=>{a.done='Skipped';store();draw()}})));
+        card.append(act);
+      }
+      out.push(card);
+    }
+    const other=S.models.filter(m=>!t.answers.some(a=>a.mid===m.id));
+    if(last&&!busy&&other.length)out.push(el('div',{},el('p',{textContent:'Ask another model the same thing',style:'font-size:14px;font-weight:600'}),el('div',{className:'row',style:'flex-wrap:wrap;margin-top:6px'},...other.map(m=>el('button',{className:'btn alt row',style:'min-height:44px;padding:0 16px',onclick:()=>answer(t,m)},dot(m.id),m.name)))));
+    return out;
+  }));
+  box.scrollTop=box.scrollHeight;
+}
+
+function system(){
+  const ok=Object.keys(ACTIONS).filter(k=>!S.off.includes(k));
+  const shape={sms:'{"type":"sms","to":"phone number, or empty","body":"text"}',dial:'{"type":"dial","number":"..."}',alarm:'{"type":"alarm","hour":0-23,"minute":0-59,"label":"..."}',timer:'{"type":"timer","seconds":300}',open_app:'{"type":"open_app","name":"..."}',maps:'{"type":"maps","query":"..."}',search:'{"type":"search","query":"..."}'};
+  return `You are the assistant on an Android phone. Answer briefly and in plain text. It is ${new Date().toString()}.`+(ok.length?`\nIf the user asks for a phone action, reply with one short sentence and then a last line that starts with ACTION and one JSON object in one of these shapes:\n${ok.map(k=>shape[k]).join('\n')}\nThe user approves it before it runs, so never say it is already done. Use no ACTION line otherwise.`:'');
+}
+function split(text){
+  const m=text.match(/^\s*ACTION:?\s*(\{.*\})\s*$/m);if(!m)return{text};
+  try{const a=JSON.parse(m[1]);if(!Object.hasOwn(ACTIONS,a.type)||S.off.includes(a.type))return{text:text.replace(m[0],'').trim()||'That action is turned off.'};
+    if(a.type==='sms'){a.to=String(a.to||'').trim();delete a.who;if(a.to&&!/^\+?[\d\s().-]{3,}$/.test(a.to)){a.who=a.to;a.to=''}}
+    if(a.type==='alarm'){a.hour=+a.hour;a.minute=+a.minute||0;if(!(a.hour>=0&&a.hour<24&&a.minute>=0&&a.minute<60))return{text}}
+    if(a.type==='timer'){a.seconds=Math.round(+a.seconds);if(!(a.seconds>0&&a.seconds<=86400))return{text}}
+    return{text:text.replace(m[0],'').trim()||'Ready when you are.',action:a}}catch(e){return{text}}
+}
+function call(m,path,body){
+  return new Promise((ok,no)=>{const id='r'+(++seq);waiting[id]={ok,no};N.request(id,JSON.stringify({id:m.id,api:KINDS[m.kind].api,url:m.base.replace(/\/+$/,'')+path,key:m.key||''}),body?JSON.stringify(body):'')});
+}
+window.onReply=(id,status,text)=>{
+  const w=waiting[id];if(!w)return;delete waiting[id];
+  let j=null;try{j=JSON.parse(text)}catch(e){}
+  if(status>=200&&status<300&&j)return w.ok(j);
+  const msg=j&&j.error&&(j.error.message||j.error);
+  if(id===listing)return w.no(new Error(status===0?'Couldn’t reach your home drive. Check that the computer is on and this phone is on your home Wi-Fi.':typeof msg==='string'?msg:'That address isn’t a Home Drive.'));
+  w.no(new Error(status===0?text:status===401||status===403?'The API key was refused. Check it under Models.':(typeof msg==='string'?msg:'The model server answered with error '+status+'.')));
+};
+function sample(q,m){
+  if(/text|late/i.test(q))return'Here’s the text, ready to go.\nACTION {"type":"sms","to":"Sam","body":"Running about 10 minutes late."}';
+  if(/wake|alarm/i.test(q))return'I can set that for you.\nACTION {"type":"alarm","hour":6,"minute":30,"label":"Wake up"}';
+  if(/hinge|spring/i.test(q))return m.kind==='phone'?'The spring stores energy as you bend it and gives it back as it straightens. That is what holds the hinge open or shut.':'Opening the hinge twists the spring, and it pushes back harder the further it turns. A small cam gives it resting spots, so the hinge clicks open and clicks shut instead of flopping.';
+  return'This is where '+m.name+' would answer.';
+}
+async function answer(t,m){
+  const a={mid:m.id,name:m.name,busy:true,text:''};t.answers.push(a);draw();
+  try{
+    let raw,cut=false;
+    if(!N){await new Promise(r=>setTimeout(r,600));raw=sample(t.q,m)}
+    else{
+      const past=[];
+      for(const x of S.turns){if(x===t)break;const g=x.answers.filter(y=>!y.busy&&!y.failed).pop();if(g)past.push({role:'user',content:x.q},{role:'assistant',content:g.text})}
+      const messages=[...past.slice(-20),{role:'user',content:t.q}];
+      if(KINDS[m.kind].api==='anthropic'){const j=await call(m,'/messages',{model:m.model,max_tokens:16000,system:system(),messages});if(j.stop_reason==='refusal')throw new Error('Claude declined to answer that.');cut=j.stop_reason==='max_tokens';raw=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')}
+      else{const j=await call(m,'/chat/completions',{model:m.model,messages:[{role:'system',content:system()},...messages]});cut=j.choices?.[0]?.finish_reason==='length';raw=j.choices?.[0]?.message?.content||''}
+      raw=raw.replace(/<think>[\s\S]*?<\/think>/g,'').trim()||'The model sent back an empty answer.';
+    }
+    Object.assign(a,split(raw));
+    if(cut)a.text+='\n\n(This answer was cut short.)';
+  }catch(e){a.failed=true;a.text=e.message}
+  a.busy=false;store();draw();
+}
+function ask(q){
+  q=q.trim();if(!q)return;const m=current();if(!m)return edit(null);
+  if(S.turns.some(t=>t.answers.some(a=>a.busy)))return;
+  const t={q,answers:[]};S.turns.push(t);$('say').value='';answer(t,m);
+}
+// ---- files: each person's own Google Drive, or a folder on their own computer ----
+let here='',items=null,listing='',setup=false;
+const SAMPLE={'':[{name:'Movies',folder:true},{name:'Projects',folder:true},{name:'Parts list.pdf',size:84000},{name:'Hinge test.jpg',size:2400000}],Movies:[{name:'Home video.mp4',size:940000000}],Projects:[{name:'Phone case.stl',size:5200000},{name:'Notes.txt',size:3100}]};
+const size=n=>n>=1e9?(n/1e9).toFixed(1)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+const ICON={d:'M3 6h7l2 2h9v11H3z',f:'M6 3h8l4 4v14H6zM14 3v4h4'};
+function pic(k){const n='http://www.w3.org/2000/svg',v=document.createElementNS(n,'svg'),p=document.createElementNS(n,'path');for(const [a,b] of [['width',26],['height',26],['viewBox','0 0 24 24'],['fill','none'],['stroke','currentColor'],['stroke-width',2],['stroke-linejoin','round'],['aria-hidden','true']])v.setAttribute(a,b);p.setAttribute('d',ICON[k]);v.append(p);return v}
+const url=(route,path)=>S.home+route+'?path='+encodeURIComponent(path);
+const join=n=>here?here+'/'+n:n;
+function up(){here=here.split('/').slice(0,-1).join('/');list()}
+async function list(){
+  if(S.drive!=='home'||!S.home||setup)return files();
+  items=null;$('fnote').textContent='Loading…';files();const at=here;
+  try{
+    let got;
+    if(!N)got=SAMPLE[here]||[];
+    else{listing='r'+(seq+1);got=(await call({id:'drive',kind:'custom',base:S.home},'/list?path='+encodeURIComponent(here))).items;if(!Array.isArray(got))throw new Error('That address isn’t a Home Drive.')}
+    if(at!==here)return;
+    items=got;$('fnote').textContent=!N?'Preview: these files are samples.':got.length?'':'This folder is empty.';
+  }catch(e){if(at===here)$('fnote').textContent=e.message}
+  files();
+}
+function files(){
+  const home=S.drive==='home',ready=home&&S.home&&!setup;
+  $('pick').replaceChildren(...[['google','Google Drive','Your Google account'],['home','Home drive','Your own computer']].map(([k,t,d])=>{const b=el('button',{onclick:()=>{S.drive=k;here='';setup=false;$('fnote').textContent='';store();list()}},el('b',{textContent:t}),el('small',{textContent:d}));b.setAttribute('aria-pressed',S.drive===k);return b}));
+  $('gbox').hidden=S.drive!=='google';$('hset').hidden=!home||!!ready;$('hbox').hidden=!ready;
+  $('fadd').hidden=!(S.drive==='google'||ready);
+  $('hup').hidden=!here;$('hpath').textContent=here?here.split('/').pop():'Home drive';
+  $('hlist').replaceChildren(...(ready&&items||[]).map(i=>el('button',{className:'file',onclick:()=>{
+    if(i.folder){here=join(i.name);return list()}
+    if(N)N.driveGet(url('/file',join(i.name)),i.name);else flash('The Android app downloads it to your phone');
+  }},pic(i.folder?'d':'f'),el('span',{className:'grow',textContent:i.name}),el('small',{textContent:i.folder?'':size(i.size)}))));
+}
+window.onDrive=t=>{flash(t);list()};
+$('tofiles').onclick=()=>{go('files');list()};
+$('hup').onclick=up;
+$('hchange').onclick=()=>{setup=true;$('haddr').value=S.home;$('hcode').value='';$('hcode').placeholder='Leave blank to keep it';$('fnote').textContent='';files()};
+$('hsave').onclick=()=>{
+  const a=$('haddr').value.trim().replace(/\/+$/,''),k=$('hcode').value.trim();
+  if(!/^https?:\/\/[^\s/]+$/.test(a))return $('fnote').textContent='Copy the whole address, starting with http://';
+  if(N&&!k&&(!N.hasKey('drive')||a!==S.home))return $('fnote').textContent='Type the access code too.';
+  if(N&&k&&!N.saveKey('drive',k))return $('fnote').textContent='The phone couldn’t store that code securely, so it wasn’t saved.';
+  S.home=a;here='';setup=false;$('hcode').value='';store();list();
+};
+$('gopen').onclick=()=>N?N.launch('com.google.android.apps.docs'):flash('Opens Google Drive on a real phone');
+$('fup').onclick=()=>N?N.driveAdd(S.drive==='google'?'':url('/file',here?here+'/':'')):flash('The Android app lets you pick a file here');
+$('fchats').onclick=()=>{
+  const text=S.turns.map(t=>'You: '+t.q+'\n\n'+t.answers.map(a=>a.name+': '+a.text).join('\n\n')).join('\n\n----\n\n');
+  if(!text)return flash('There are no chats to save yet');
+  const d=new Date(),n='Switchboard chats '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.txt';
+  if(N)N.driveText(S.drive==='google'?'':url('/file',join(n)),n,text);else flash('The Android app saves them to your drive');
+};
+window.onSpeech=t=>{go('ask');$('say').value=t;$('say').focus()};
+window.onApps=l=>{apps=l;draw()};
+window.onProblem=t=>flash(t);
+
+$('kind').append(...Object.entries(KINDS).map(([k,v])=>el('option',{value:k,textContent:v.label})));
+function preset(){const k=KINDS[$('kind').value];$('hint').textContent=k.hint;$('base').value=k.base;if(!$('ename').value||Object.values(KINDS).some(x=>x.label===$('ename').value))$('ename').value=k.label;$('mids').replaceChildren()}
+function edit(m){
+  editing=m;$('etitle').textContent=m?'Edit '+m.name:'Add a model';$('note').textContent='';$('key').value='';$('mids').replaceChildren();
+  $('kind').value=m?m.kind:'server';$('ename').value='';preset();
+  if(m){$('ename').value=m.name;$('base').value=m.base}
+  $('mid').value=m?m.model:'';$('del').hidden=!m;keyHint();go('edit');
+}
+const draft=()=>({id:editing?editing.id:'m'+Date.now(),name:$('ename').value.trim()||KINDS[$('kind').value].label,kind:$('kind').value,base:$('base').value.trim(),model:$('mid').value.trim()});
+const origin=u=>{try{return new URL(u).origin}catch(e){return u}};
+const moved=d=>!!editing&&origin(d.base)!==origin(editing.base);   // a saved key must not follow a model to a new address
+const keyHint=()=>{$('key').placeholder=editing&&N&&N.hasKey(editing.id)?(moved(draft())?'New address: enter its key again':'Saved. Leave blank to keep it.'):'Leave blank if it doesn’t need one'};
+const bad=d=>!/^https?:\/\/[^\s/]+/.test(d.base)?'That address needs to start with http:// or https://':'';
+$('kind').onchange=()=>{preset();keyHint()};
+$('base').oninput=keyHint;
+$('load').onclick=async()=>{
+  const d=draft(),b=bad(d);if(b)return $('note').textContent=b;
+  if(!N)return $('note').textContent='The Android app loads the real list here.';
+  $('note').textContent='Loading…';
+  try{const j=await call({...d,id:moved(d)?'':d.id,key:$('key').value.trim()},'/models');const ids=(j.data||[]).map(x=>x.id);$('mids').replaceChildren(...ids.map(i=>el('option',{value:i})));if(!$('mid').value&&ids.length===1)$('mid').value=ids[0];$('note').textContent=ids.length?ids.length+(ids.length===1?' model':' models')+' found. Tap the Model box to pick.':'It connected, but no models are installed there.'}
+  catch(e){$('note').textContent=e.message}
+};
+$('save').onclick=()=>{
+  const d=draft(),b=bad(d)||(d.model?'':'Pick or type a model first.');if(b)return $('note').textContent=b;
+  const k=$('key').value.trim();
+  if(N&&k&&!N.saveKey(d.id,k))return $('note').textContent='The phone couldn’t store that key securely, so it wasn’t saved.';
+  if(N&&!k&&moved(d)&&N.hasKey(d.id)){N.dropKey(d.id);flash('New address, so the old API key was removed. Add its key if it needs one.')}
+  if(editing)Object.assign(editing,d);else{S.models.push(d);S.cur=d.id}
+  $('key').value='';store();go('models');
+};
+$('del').onclick=()=>{if($('del').textContent!=='Tap again to remove'){$('del').textContent='Tap again to remove';setTimeout(()=>$('del').textContent='Remove this model',3000);return}
+  if(N)N.dropKey(editing.id);S.models=S.models.filter(m=>m!==editing);if(S.cur===editing.id)S.cur=S.models[0]?.id||null;store();go('models')};
+$('add').onclick=()=>edit(null);
+$('askbar').onclick=()=>current()?go('ask'):edit(null);
+$('chip').onclick=()=>go('models');
+$('toapps').onclick=()=>go('apps');
+$('fresh').onclick=()=>{if(S.turns.some(t=>t.answers.some(a=>a.busy)))return;S.turns=[];store();draw()};
+$('find').oninput=draw;
+$('f').onsubmit=e=>{e.preventDefault();ask($('say').value)};
+$('mic').onclick=()=>N?N.listen():flash('The mic works in the Android app');
+for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);
+for(const t of S.turns)for(const a of t.answers)if(a.busy){a.busy=false;a.failed=true;a.text='This one was interrupted. Ask again.'}
+clock();setInterval(clock,5000);
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;go(view)}else cords()});
+document.fonts?.ready.then(cords);
+go('home');if(N)N.ready();
+}
+</script>
+</body>
+</html>
