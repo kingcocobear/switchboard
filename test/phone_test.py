@@ -129,6 +129,24 @@ check("picture picker opens", wait(lambda: "documentsui" in top().lower(), 20), 
 shot("2-picker")
 sh("input keyevent 4")
 time.sleep(3)
+js("jackIn()")
+time.sleep(3)
+check("jacking in shows the full body", js("[document.querySelectorAll('#hero .l1,#hero .l2,#hero .a1,#hero .a2').length,document.getElementById('hero').getBoundingClientRect().height>150]") == [4, True])
+shot("5-inside")
+js("goHome()")
+
+# Models that never answer must not hold anything else up, and must let go when told to.
+import socket
+hang = socket.create_server(("0.0.0.0", 8799), backlog=16)
+js("""window.__r={};var or=onReply;window.onReply=(i,s,t)=>{window.__r[i]=s;or(i,s,t)};
+for(let i=0;i<6;i++)Native.request('h'+i,JSON.stringify({id:'',api:'openai',url:'http://10.0.2.2:8799/v1/x',key:'',wait:i?300:4}),'{}')""")
+check("a silent model times out", wait(lambda: js("window.__r.h0") == 408, 15), js("window.__r"))
+fast = js("""new Promise(r=>{const old=window.onFeed,t=Date.now();window.onFeed=(i,ok)=>{window.onFeed=old;r(ok)};
+Native.feed('t2','https://news.google.com/rss/search?q=fair&hl=en-US&gl=US&ceid=US:en');setTimeout(()=>r(false),20000)})""")
+check("news still loads while models hang", fast)
+js("for(let i=1;i<6;i++)Native.cancel('h'+i)")
+check("cancelled questions let go", wait(lambda: js("Object.keys(window.__r).length") == 6, 15), js("window.__r"))
+hang.close()
 js("openAsk();goHome()")
 
 # Holding the home button: Switchboard as the assistant, asked about the Settings app.

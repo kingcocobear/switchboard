@@ -15,6 +15,7 @@ An Android home screen and assistant that works with any AI model. Plug in the o
 - Keeps files where you choose: your own Google Drive, or a drive on your own computer
 - Has nine fonts, including Old English, and lets you add your own font files
 - Gives your AI a look: a glowing orb, a star system, a digital swirl, an animal, an anime character or a figure from history. You can choose it, the AI can, or both
+- Has its own digital world: jack in to see your AI full size in armor, tap the floor to walk it around, and watch it power up while it thinks
 - Wakes you up: your character brings a giant alarm clock and rings until you press a button
 - Lets you pick a background color, or a slideshow of your own pictures that changes as often as you like
 - Lets you hold the home button in any app and ask your AI about what’s on the screen
@@ -76,7 +77,6 @@ To build it yourself, open the folder in Android Studio, or run `gradle assemble
 - Showing answers as they're written
 - The character sitting with you while you use other apps
 - Suggestions from your calendar
-- Full-body characters
 - Home screen widgets and folders
 - A signed release
 

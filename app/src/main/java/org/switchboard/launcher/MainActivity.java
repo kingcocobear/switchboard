@@ -44,6 +44,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
@@ -53,6 +54,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -74,6 +77,9 @@ public class MainActivity extends Activity {
     private static final int VOICE_TYPING = 7;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    /** Questions to models wait here, so a slow model can't hold up news, icons or files. */
+    private final ExecutorService asking = Executors.newCachedThreadPool();
+    private final Map<String, HttpURLConnection> live = new ConcurrentHashMap<>();
     private final Bridge bridge = new Bridge();
     private WebView web;
     private SharedPreferences keys;
@@ -163,6 +169,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (voice != null) voice.shutdown();
+        for (HttpURLConnection c : live.values()) asking.execute(c::disconnect);
+        asking.shutdown();
         pool.shutdownNow();
         web.destroy();
         super.onDestroy();
@@ -454,6 +462,7 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void ready() {
+            for (String id : live.keySet()) cancel(id);   // left over from before the page reloaded
             runOnUiThread(() -> {
                 pageReady = true;
                 if (openAsk) showAssist();
@@ -684,11 +693,19 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Stops waiting for a model and closes the connection. */
+        @JavascriptInterface
+        public void cancel(String id) {
+            HttpURLConnection c = live.remove(id);
+            if (c != null) asking.execute(c::disconnect);
+        }
+
         /** An empty body means GET. */
         @JavascriptInterface
         public void request(String id, String target, String body) {
-            pool.execute(() -> {
+            asking.execute(() -> {
                 HttpURLConnection c = null;
+                boolean connected = false;
                 try {
                     JSONObject t = new JSONObject(target);
                     URL url = new URL(t.getString("url"));
@@ -699,9 +716,10 @@ public class MainActivity extends Activity {
                         return;
                     }
                     c = (HttpURLConnection) url.openConnection();
+                    live.put(id, c);
                     c.setInstanceFollowRedirects(false);
                     c.setConnectTimeout(15000);
-                    c.setReadTimeout(300000); // home servers can be slow to load a model
+                    c.setReadTimeout(t.optInt("wait", 300) * 1000); // home servers can be slow to load a model
                     if (t.getString("api").equals("anthropic")) {
                         c.setRequestProperty("anthropic-version", "2023-06-01");
                         if (!key.isEmpty()) c.setRequestProperty("x-api-key", key);
@@ -711,18 +729,27 @@ public class MainActivity extends Activity {
                     if (!body.isEmpty()) {
                         c.setDoOutput(true);
                         c.setRequestProperty("Content-Type", "application/json");
+                    }
+                    c.connect();
+                    connected = true;
+                    if (!body.isEmpty()) {
                         try (OutputStream o = c.getOutputStream()) {
                             o.write(body.getBytes(StandardCharsets.UTF_8));
                         }
                     }
                     int status = c.getResponseCode();
                     reply(id, status, readAll(status < 400 ? c.getInputStream() : c.getErrorStream()));
+                } catch (SocketTimeoutException e) {
+                    reply(id, connected ? 408 : 0, "Couldn't reach that model. Check the address and that the server is on.");
                 } catch (IOException e) {
                     reply(id, 0, "Couldn't reach that model. Check the address and that the server is on.");
                 } catch (Exception e) {
                     reply(id, 0, "That model's settings or saved key couldn't be read. Open it under Models and save it again.");
                 } finally {
-                    if (c != null) c.disconnect();
+                    if (c != null) {
+                        live.remove(id, c);
+                        c.disconnect();
+                    }
                 }
             });
         }
