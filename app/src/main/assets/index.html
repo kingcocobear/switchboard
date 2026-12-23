@@ -132,7 +132,7 @@ if(!window.CSS||!CSS.supports('aspect-ratio','1')||!CSS.supports('inset','0')||!
 #world{position:relative;overflow:hidden;gap:10px;padding:20px 16px 16px;background:linear-gradient(var(--w1,#0c1226) 0,var(--w2,#1b2550) 52%,var(--w1,#0c1226) 100%);color:#fff}
 @media(min-width:720px){#world{grid-column:1/-1;padding-inline:max(16px,calc(50vw - 340px))}}
 #world>*{position:relative}
-#wfloor{position:absolute;inset:46% 0 0;perspective:340px;overflow:hidden}
+#wfloor{position:absolute;inset:46% 0 0;perspective:340px;perspective-origin:50% 0;overflow:hidden}
 #wfloor i{position:absolute;left:-70%;right:-70%;top:0;height:360px;transform-origin:50% 0;transform:rotateX(64deg);background:repeating-linear-gradient(90deg,var(--wl,#7cc6fe) 0 2px,transparent 2px 60px),repeating-linear-gradient(var(--wl,#7cc6fe) 0 2px,transparent 2px 60px);opacity:.38;animation:gridrun 5s linear infinite}
 #world.power #wfloor i{animation-duration:1s;opacity:.7}
 @keyframes gridrun{from{transform:rotateX(64deg) translateY(-60px)}to{transform:rotateX(64deg) translateY(0)}}
