@@ -556,7 +556,7 @@ function dress(){
   paint();
 }
 function paint(){
-  const l=lookOf(current()),t=phase,quiet=still.matches||S.calm,think=mood==='thinking',talk=mood==='talking',sleep=mood==='asleep';
+  const l=lookOf(current()),t=phase,quiet=still.matches||S.calm,think=mood==='thinking',talk=mood==='talking',v=life(),sleep=mood==='asleep'&&(!v||outCold()),weak=v&&!sleep?Math.max(0,Math.min(1,(35-energy())/30)):0,stroll=v?.doing==='walking'&&mood==='idle';
   const sw=l.form==='digital-swirl',d=sw?.12:l.points?l.depth/100*.36:0,n=sw?3:l.points,spin=quiet?0:t*(think?1.6:.25),wob=quiet||sleep?0:(think?.07:.025);
   const beat=quiet||sleep?0:talk?.07*Math.sin(t*9)*Math.sin(t*2.3):.03*Math.sin(t*1.6);
   const R=62/(1+d)*(1+beat);let path='';
@@ -569,14 +569,14 @@ function paint(){
     if(o.hd){
       const shut=sleep||(!quiet&&t%3.4<.1),open=talk&&!quiet?1.5+4*Math.abs(Math.sin(t*8)):0;
       o.av.setAttribute('transform',`translate(${sway.toFixed(1)} ${(bob+(sleep?2:0)).toFixed(1)})`);o.av.setAttribute('opacity',sleep?.7:1);
-      o.hd.setAttribute('transform',`rotate(${(sleep?7:think?-5:quiet?0:Math.sin(t*.8)*2.5*l.motion/50).toFixed(1)} 0 36)`);
+      o.hd.setAttribute('transform',`rotate(${(sleep?7:weak&&!think?4+weak*9:think?-5:quiet?0:Math.sin(t*.8)*2.5*l.motion/50).toFixed(1)} 0 36)`);
       o.eo.style.display=shut?'none':'';o.ec.style.display=shut?'':'none';
       o.mo.style.display=open?'':'none';o.ms.style.display=open?'none':'';if(open)o.mo.setAttribute('ry',open.toFixed(1));
       for(const u of o.pu)u.setAttribute('transform',think?'translate(1.5 -2.5)':'');
     }
     if(o.fig){
-      const go=o.full&&Math.abs(walk.to-walk.x)>3,sw=quiet?0:1,s=Math.sin(steps),a=(g,v,x,y)=>g.setAttribute('transform',`rotate(${v.toFixed(1)} ${x} ${y})`),strong=think||(o.full&&power),br=sw*Math.sin(t*1.6)*3;
-      o.av.setAttribute('transform',`translate(${(mood==='glitch'&&sw?(Math.random()-.5)*16:0).toFixed(1)} ${(strong&&sw?-5+4*Math.sin(t*2.4):go?-Math.abs(s)*3:sleep?3:0).toFixed(1)})${go&&walk.to<walk.x?' scale(-1 1)':''}`);
+      const go=(o.full&&Math.abs(walk.to-walk.x)>3)||(stroll&&!quiet),sw=quiet?0:1,s=Math.sin(steps),a=(g,v,x,y)=>g.setAttribute('transform',`rotate(${v.toFixed(1)} ${x} ${y})`),strong=think||(o.full&&power),br=sw*Math.sin(t*1.6)*3;
+      o.av.setAttribute('transform',`translate(${(mood==='glitch'&&sw?(Math.random()-.5)*16:0).toFixed(1)} ${(strong&&sw?-5+4*Math.sin(t*2.4):go?-Math.abs(s)*3:sleep?3:0).toFixed(1)})${o.full&&walk.to<walk.x-3?' scale(-1 1)':''}`);
       if(mood==='glitch'&&sw)o.av.setAttribute('opacity',(.45+Math.random()*.5).toFixed(2));
       a(o.l1,go?s*26:strong?7:0,-12,42);a(o.l2,go?-s*26:strong?-7:0,12,42);
       a(o.a1,mood==='cheer'?150+sw*10*Math.sin(t*9):go?-s*28:strong?24:5+br,-25,-4);
@@ -587,26 +587,26 @@ function paint(){
       o.au.style.display=strong?'':'none';if(strong)o.ry.setAttribute('transform',`rotate(${(sw*whirl*14%360).toFixed(1)}) scale(${(1+sw*.06*Math.sin(t*6)).toFixed(3)})`);
       for(const u of o.pu)u.style.display=strong?'none':'';   // the eyes glow at full power
     }
-    o.g.setAttribute('opacity',(l.glow/100*(sleep?.25:talk||think?1:.8)).toFixed(2));
+    o.g.setAttribute('opacity',(l.glow/100*(sleep?.25:talk||think?1:v?.doing==='charging'&&!quiet?.75+.45*Math.sin(t*3):.8-weak*.5)).toFixed(2));
     o.ring.setAttribute('opacity',hear?.9:0);if(hear)o.ring.setAttribute('r',quiet?80:76+10*Math.sin(t*4));
   }
 }
 function frame(now){
   raf=0;
   if(document.hidden||still.matches||S.calm)return paint();
-  if(now-lastFrame>32){phase+=Math.min(.1,(now-lastFrame)/1000)*(.3+lookOf(current()).motion/70);whirl+=Math.min(.1,(now-lastFrame)/1000)*(.15+lookOf(current()).motion/90)*(mood==='thinking'?3:mood==='talking'?1.5:1);if(view==='world'&&walk.x!==walk.to){const d=walk.to-walk.x,by=Math.min(100,now-lastFrame)*.16;walk.x+=Math.sign(d)*Math.min(Math.abs(d),by);steps+=Math.min(100,now-lastFrame)*.011}lastFrame=now;
+  if(now-lastFrame>32){phase+=Math.min(.1,(now-lastFrame)/1000)*(.3+lookOf(current()).motion/70)*(energy()<35?.45:1);whirl+=Math.min(.1,(now-lastFrame)/1000)*(.15+lookOf(current()).motion/90)*(mood==='thinking'?3:mood==='talking'?1.5:1);if(view==='world'&&walk.x!==walk.to){const d=walk.to-walk.x,by=Math.min(100,now-lastFrame)*.16;walk.x+=Math.sign(d)*Math.min(Math.abs(d),by);steps+=Math.min(100,now-lastFrame)*.011}if(life()?.doing==='walking'&&mood==='idle'&&walk.x===walk.to)steps+=Math.min(100,now-lastFrame)*(energy()<35?.0035:.006);lastFrame=now;
     if(mood==='idle'&&Date.now()-lastTouch>60000){mood='asleep';drawState()}   // resting stops the animation, to save battery
     paint()}
-  if(mood!=='asleep')raf=requestAnimationFrame(frame);
+  if(mood!=='asleep'||lastFrame!==now)raf=requestAnimationFrame(frame);   // draw the closed eyes once before stopping
 }
-function feel(m,ms){mood=m;drawState();clearTimeout(moodTimer);if(ms)moodTimer=setTimeout(()=>feel('idle'),ms);lastTouch=Date.now();if(!raf)raf=requestAnimationFrame(frame)}
+function feel(m,ms){if(m==='idle'&&outCold())m='asleep';mood=m;drawState();clearTimeout(moodTimer);if(ms)moodTimer=setTimeout(()=>feel('idle'),ms);lastTouch=Date.now();if(!raf)raf=requestAnimationFrame(frame)}
 addEventListener('pointerdown',()=>{lastTouch=Date.now();if(mood==='asleep')feel('idle')},true);
 addEventListener('visibilitychange',()=>{if(!document.hidden)feel(mood==='asleep'?'idle':mood)});
 
 // ---- inside: the character's own world, where you can visit it ----
 let power=false,visit=0,steps=0;const walk={x:0,to:0};
 const STATE={idle:'Ready',thinking:'Thinking at full power',talking:'Talking',listening:'Listening',asleep:'Resting. Tap to wake',glitch:'Hit a snag',cheer:'Done!',battle:'Shield up!'};
-function drawState(){if(view!=='world')return;$('wstate').textContent=mood==='idle'&&power?'Full power':STATE[mood]||'';const c=$('world').classList;c.toggle('power',mood==='thinking'||power);c.toggle('rest',mood==='asleep');c.toggle('calm',!!S.calm)}
+function drawState(){if(view!=='world')return;const v=life();$('wstate').textContent=v&&!power&&['idle','asleep'].includes(mood)?LIVE[v.doing]+(v.battery===null?'':'. Energy '+v.battery+'%'):mood==='idle'&&power?'Full power':STATE[mood]||'';const c=$('world').classList;c.toggle('power',mood==='thinking'||power);c.toggle('rest',mood==='asleep');c.toggle('calm',!!S.calm)}
 function jackIn(){
   if(!current())return edit(null);
   visit=S.turns.length;walk.x=walk.to=0;power=false;said=null;go('world');feel('cheer',1400);
@@ -618,11 +618,31 @@ function drawWorld(){
   const l=lookOf(m),st=$('world').style;st.setProperty('--w1',mix(l.color,'#0a1030',.94));st.setProperty('--w2',mix(l.color,'#1f3180',.84));st.setProperty('--wl',lt(l.inner,.15));
   $('wname').textContent=m.name;$('wpower').setAttribute('aria-pressed',power);$('wpower').textContent=power?'Power down':'Power up';
   const t=S.turns.length>visit?S.turns[S.turns.length-1]:null;
-  $('wtalk').replaceChildren(...(t?t.answers.slice(-1).map(a=>card(t,a)):[el('div',{className:'ans'},el('p',{textContent:'You’re inside. Tap the floor and I’ll walk there, or ask me something.'}))]));
+  $('wtalk').replaceChildren(...(t?t.answers.slice(-1).map(a=>card(t,a)):[el('div',{className:'ans'},el('p',{textContent:life()?.doing==='asleep'?'Shh. The real agent is asleep on your computer, so this one is too.':life()?.doing==='away'?'Habitat isn’t running on your computer right now. Open it there to wake me.':'You’re inside. Tap the floor and I’ll walk there, or ask me something.'}))]));
   const busy=!!t&&t.answers.some(a=>a.busy);
-  $('wchips').replaceChildren(...['Bust some bugs','What can you do?',...(newsOn()?['What’s worth going to this week?']:[]),'Quiz me on something fun','Help me start one small task','How would you like to look?'].map(q=>el('button',{textContent:q,disabled:busy,onclick:()=>q==='Bust some bugs'?askGame():ask(q)})));
+  $('wchips').replaceChildren(...[...(outCold()?[]:['Bust some bugs']),'What can you do?',...(newsOn()?['What’s worth going to this week?']:[]),'Quiz me on something fun','Help me start one small task','How would you like to look?'].map(q=>el('button',{textContent:q,disabled:busy,onclick:()=>q==='Bust some bugs'?askGame():ask(q)})));
   drawState();
 }
+// ---- Habitat's agent lives on a computer at home. Its character here follows how the real one is doing. This only reads, and never controls it ----
+let vital=null,checking=false,nextCheck=0,checkedFor='';
+const LIVE={walking:'Walking to its energy source',charging:'Topping up its energy',resting:'Resting, almost out of energy',asleep:'Asleep',backup:'Running on backup rules',still:'Staying put',away:'Habitat isn’t running'};
+const isHabitat=m=>!!m&&m.model==='habitat'&&KINDS[m.kind].api==='openai';
+const life=()=>vital&&vital.id===current()?.id&&Date.now()-vital.at<150000?vital:null;
+const outCold=()=>['asleep','away'].includes(life()?.doing);
+const energy=()=>life()?.battery??100;
+async function checkVital(){
+  const m=current();if(!N||!isHabitat(m)||checking||document.hidden||!['home','world','look','ask'].includes(view))return;
+  if(checkedFor===m.id&&Date.now()<nextCheck)return;
+  checking=true;checkedFor=m.id;const was=vital?.doing,out=outCold();
+  try{const j=await call(m,'/state');vital=LIVE[j.doing]?{id:m.id,at:Date.now(),doing:j.doing,battery:typeof j.battery==='number'?Math.max(0,Math.min(100,Math.round(j.battery))):null}:null;nextCheck=Date.now()+(mood==='asleep'?60000:10000)}
+  catch(e){vital=null;nextCheck=Date.now()+(e.status===404?300000:60000)}   // an older helper, or away from home
+  checking=false;showPct();
+  if(was!==vital?.doing&&['idle','asleep'].includes(mood))feel('idle');else{drawState();paint()}
+  if(out!==outCold()&&!G)drawWorld();
+}
+function showPct(){const v=life();for(const x of document.querySelectorAll('.pct'))x.textContent=v?v.doing==='asleep'?'asleep':v.battery===null?'away':v.battery+'%':'\u00a0'}
+setInterval(checkVital,2000);
+
 // ---- bug busting. The bugs always start it: the character only defends and repairs. It's all pretend, runs on this device and never calls a model ----
 let G=null,aim=null;const LENGTHS=[[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes']];
 const BUGS={crawler:{f:'#ff5d73',hp:1,v:34,pts:1,name:'Bug'},shell:{f:'#ffd23f',hp:2,v:24,pts:2,name:'Shell bug, two hits'},dart:{f:'#8bff9e',hp:1,v:66,pts:3,name:'Fast bug'}};
@@ -1021,7 +1041,7 @@ function cords(){
 function draw(){
   const m=current();
   $('askbar').textContent=m?'Ask '+m.name:'Add your first model';
-  $('jacks').replaceChildren(...S.models.slice(0,4).map(x=>{const j=el('button',{className:'jack',onclick:()=>{S.cur=x.id;said=null;lookSays='';store();draw()}},el('span',{textContent:x.name}),el('i'));j.setAttribute('aria-pressed',x===m);j.style.setProperty('--c',color(x.id));return j}));
+  $('jacks').replaceChildren(...S.models.slice(0,4).map(x=>{const j=el('button',{className:'jack',onclick:()=>{S.cur=x.id;said=null;lookSays='';store();draw()}},el('span',{textContent:x.name}),isHabitat(x)?el('small',{className:'pct',textContent:'\u00a0'}):'',el('i'));j.setAttribute('aria-pressed',x===m);j.style.setProperty('--c',color(x.id));return j}));
   $('favs').replaceChildren(...homeApps().slice(0,innerHeight>760?8:4).map(icon));
   $('pickhint').hidden=!picking;$('pickapps').textContent=picking?'Done':'Choose home screen apps';
   const q=$('find').value.toLowerCase();
@@ -1039,7 +1059,7 @@ function draw(){
   $('fonts').replaceChildren(...[...FONTS,...myFonts].map(([k,t])=>{const b=el('button',{className:'font',textContent:t,onclick:()=>{S.font=k;store();draw()}});b.style.fontFamily=k;b.setAttribute('aria-pressed',k===f);return b}));
   const fa=el('button',{className:'sw',onclick:()=>{S.fontAll=!S.fontAll;store();draw()}},el('span',{textContent:'Use it for all text'}),el('i'));fa.setAttribute('role','switch');fa.setAttribute('aria-checked',!!S.fontAll);$('fall').replaceChildren(fa);
   $('demo').hidden=!!N;$('demo').textContent=real?'Preview: a real Claude answers here for every model. Phone actions only work in the Android app.':'Preview: these answers are samples. The Android app talks to real models.';
-  talk();drawShot();drawVoice();drawWith();drawNews();drawBg();drawOrb();cords();
+  showPct();talk();drawShot();drawVoice();drawWith();drawNews();drawBg();drawOrb();cords();
 }
 
 function describe(a){
