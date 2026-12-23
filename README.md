@@ -16,6 +16,7 @@ An Android home screen and assistant that works with any AI model. Plug in the o
 - Has nine fonts, including Old English, and lets you add your own font files
 - Gives your AI a look: a glowing orb, a star system, a digital swirl, an animal, an anime character or a figure from history. You can choose it, the AI can, or both
 - Has its own digital world: jack in to see your AI full size in armor, tap the floor to walk it around, and watch it power up while it thinks
+- Plays with you: bugs sneak into its world, you spot them and it fixes them. Rounds are timed, and you pick how long
 - Wakes you up: your character brings a giant alarm clock and rings until you press a button
 - Lets you pick a background color, or a slideshow of your own pictures that changes as often as you like
 - Lets you hold the home button in any app and ask your AI about what’s on the screen

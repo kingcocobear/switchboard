@@ -141,7 +141,7 @@ if(!window.CSS||!CSS.supports('aspect-ratio','1')||!CSS.supports('inset','0')||!
 @keyframes bit{0%{transform:translateY(0);opacity:0}15%{opacity:.6}100%{transform:translateY(-62vh);opacity:0}}
 #world:is(.rest,.calm) :is(#wfloor i,#bits i){animation-play-state:paused}
 #arena{flex:1;min-height:150px;cursor:pointer}
-#hero{position:absolute;bottom:0;left:50%;height:100%;max-height:430px;aspect-ratio:1;margin-left:0;transform:translateX(-50%)}
+#hero{position:absolute;bottom:0;left:50%;height:100%;max-height:min(430px,72vw);aspect-ratio:1;margin-left:0;transform:translateX(-50%)}
 #hero svg{display:block;width:100%;height:100%;overflow:visible}
 #hero.in svg{animation:jackin .75s cubic-bezier(.2,.8,.3,1)}
 @keyframes jackin{0%{transform:translateY(-130%) scale(.08,1.7);opacity:0}55%{transform:translateY(0) scale(.12,1.25);opacity:1}100%{transform:none}}
@@ -149,12 +149,23 @@ if(!window.CSS||!CSS.supports('aspect-ratio','1')||!CSS.supports('inset','0')||!
 #wtalk .ans{background:none}
 #wchips{display:flex;gap:8px;overflow-x:auto;flex:none;margin:0 -16px;padding:2px 16px;scrollbar-width:none}
 #wchips button{flex:none;min-height:46px;padding:0 16px;border-radius:12px 12px 12px 0;background:var(--wl,#7cc6fe);color:#0c1226;font-weight:600}
+#world.game :is(#wtalk,#wchips,#wf,#wpower,#wout){display:none}#world:not(.game) #gbar{display:none}
+#world.game #hero{max-height:min(330px,52vw);bottom:22%}
+#fx{position:absolute;inset:0}#world:not(.game) #fx{display:none}
+#beamsvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}#beam{fill:none;stroke-width:7;stroke-linecap:round;opacity:0}
+.bug{position:absolute;left:0;top:0;width:64px;height:64px;touch-action:none}.bug svg{display:block;width:100%;height:100%;pointer-events:none}
+#fx>i{position:absolute;width:10px;height:10px;pointer-events:none}#fx>.wave{width:80px;height:80px;border-radius:50%;border:4px solid}
+#gbar{display:flex;flex-direction:column;gap:10px;flex:none}#gbar b{font-size:22px}
+#gshield{display:flex;gap:5px}#gshield i{width:22px;height:12px;border-radius:4px;background:#ffffff33}#gshield i.on{background:var(--wl,#7cc6fe)}
+#gpower:disabled{opacity:.55}
 #wq{flex:1;min-width:0;height:54px;border-radius:27px;border:0;background:#fff;color:var(--ink);padding:0 18px}
 </style>
 <section class="view" id="world" hidden>
 <div id="wfloor" aria-hidden="true"><i></i></div><div id="bits" aria-hidden="true"></div>
 <div class="row"><div class="grow"><h2 id="wname"></h2><p id="wstate" style="font-weight:600"></p></div><button class="btn alt" id="wpower" aria-pressed="false">Power up</button><button class="btn alt" id="wout">Jack out</button></div>
-<div id="arena"><span id="hero"></span></div>
+<div id="arena"><span id="hero"></span><div id="fx"><svg id="beamsvg" aria-hidden="true"><path id="beam"/></svg></div></div>
+<div id="gbar"><div class="row"><b id="gtime"></b><span class="grow"></span><span id="gshield" role="img"></span><span class="grow"></span><b id="gscore"></b></div>
+<div class="row"><button class="btn sun grow" id="gpower"></button><button class="btn alt" id="gstop">Stop</button></div></div>
 <div id="wtalk" aria-live="polite"></div>
 <div id="wchips"></div>
 <form class="row" id="wf"><input id="wq" aria-label="Your question" placeholder="Type a question" autocomplete="off">
@@ -438,7 +449,7 @@ function lookPrompt(m){
   if(!m||S.orbOff)return'';
   const {by,why,...l}=lookOf(m);
   if(S.who==='me')return'\nYou appear on the home screen as '+(cast(l.form)[2]==='Orbs'?'an orb: ':'a cartoon character: '+cast(l.form)[1])+'. The user has chosen to decide its look, so you cannot change it.';
-  return `\nYou appear on the home screen as an animated figure. It looks like this now: ${JSON.stringify({...l,gear:gearOf(l)})}. The user can also jack in to visit you in your own digital world, where you have a full armored body, walk around and power up while you think. ${by==='ai'?'You chose this look.':by==='me'?'The user last adjusted it.':'Nobody has chosen it yet; these are the defaults.'}
+  return `\nYou appear on the home screen as an animated figure. It looks like this now: ${JSON.stringify({...l,gear:gearOf(l)})}. The user can also jack in to visit you in your own digital world, where you have a full armored body, walk around and power up while you think. You can also play a pretend game there: bugs sneak in, the user points them out, and you defend and fix them. ${by==='ai'?'You chose this look.':by==='me'?'The user last adjusted it.':'Nobody has chosen it yet; these are the defaults.'}
 ${S.who==='ai'?'How you look is yours to decide. The user would rather not control it. You may take a suggestion, adapt it or politely turn it down.':'You and the user share this: either of you may change it.'}
 To change it, add one line that starts with LOOK and one JSON object with any of: "form" (one of ${CAST.map(f=>f[0]).join(", ")}), "color" and "inner" (main and second color, #rrggbb), "gear" (armor for your full body, one of ${GEAR.map(g=>g[0]).join(", ")}), "points" (orb only: 0 is round, up to 9), and from 0 to 100 "depth" (of the points), "size", "glow", "motion", "x" (left to right), "y" (top to bottom), plus "why" (under 20 words, in your own voice). The background is dark red. Change it only when your look comes up or you want to; keeping it is always fine. The people from history are only cartoon costumes: stay yourself, and never claim to be the real person or invent quotes from them.`;
 }
@@ -570,6 +581,7 @@ function paint(){
       a(o.l1,go?s*26:strong?7:0,-12,42);a(o.l2,go?-s*26:strong?-7:0,12,42);
       a(o.a1,mood==='cheer'?150+sw*10*Math.sin(t*9):go?-s*28:strong?24:5+br,-25,-4);
       a(o.a2,mood==='cheer'?-150-sw*10*Math.sin(t*9):hear?-158:think?116:talk?-48+sw*22*Math.sin(t*5):go?s*28:strong?-24:-5-br,25,-4);
+      if(o.full&&aim&&performance.now()<aim.until){const n=aim.e<0?o.a1:o.a2;a(n,aim.turn,aim.e*25,-4)}else if(mood==='battle'&&!go){a(o.a1,-62+br*2,-25,-4);a(o.a2,62-br*2,25,-4)}   // hands up
       for(const x of o.tl)a(x,sw*Math.sin(t*1.3)*6+(go?-6:0),8,o.fox?40:-10);
       if(o.wg)o.wg.setAttribute('transform',`scale(1 ${(1+sw*.12*Math.sin(t*(strong?7:2))).toFixed(3)})`);
       o.au.style.display=strong?'':'none';if(strong)o.ry.setAttribute('transform',`rotate(${(sw*whirl*14%360).toFixed(1)}) scale(${(1+sw*.06*Math.sin(t*6)).toFixed(3)})`);
@@ -593,7 +605,7 @@ addEventListener('visibilitychange',()=>{if(!document.hidden)feel(mood==='asleep
 
 // ---- inside: the character's own world, where you can visit it ----
 let power=false,visit=0,steps=0;const walk={x:0,to:0};
-const STATE={idle:'Ready',thinking:'Thinking at full power',talking:'Talking',listening:'Listening',asleep:'Resting. Tap to wake',glitch:'Hit a snag',cheer:'Done!'};
+const STATE={idle:'Ready',thinking:'Thinking at full power',talking:'Talking',listening:'Listening',asleep:'Resting. Tap to wake',glitch:'Hit a snag',cheer:'Done!',battle:'Shield up!'};
 function drawState(){if(view!=='world')return;$('wstate').textContent=mood==='idle'&&power?'Full power':STATE[mood]||'';const c=$('world').classList;c.toggle('power',mood==='thinking'||power);c.toggle('rest',mood==='asleep');c.toggle('calm',!!S.calm)}
 function jackIn(){
   if(!current())return edit(null);
@@ -601,17 +613,94 @@ function jackIn(){
   if(!S.calm){$('hero').classList.remove('in');void $('hero').offsetWidth;$('hero').classList.add('in')}
 }
 function drawWorld(){
+  if(G)return drawState();
   const m=current();if(view!=='world')return;if(!m)return go('home');
   const l=lookOf(m),st=$('world').style;st.setProperty('--w1',mix(l.color,'#0a1030',.94));st.setProperty('--w2',mix(l.color,'#1f3180',.84));st.setProperty('--wl',lt(l.inner,.15));
   $('wname').textContent=m.name;$('wpower').setAttribute('aria-pressed',power);$('wpower').textContent=power?'Power down':'Power up';
   const t=S.turns.length>visit?S.turns[S.turns.length-1]:null;
   $('wtalk').replaceChildren(...(t?t.answers.slice(-1).map(a=>card(t,a)):[el('div',{className:'ans'},el('p',{textContent:'You’re inside. Tap the floor and I’ll walk there, or ask me something.'}))]));
   const busy=!!t&&t.answers.some(a=>a.busy);
-  $('wchips').replaceChildren(...['What can you do?',...(newsOn()?['What’s worth going to this week?']:[]),'Quiz me on something fun','Help me start one small task','How would you like to look?'].map(q=>el('button',{textContent:q,disabled:busy,onclick:()=>ask(q)})));
+  $('wchips').replaceChildren(...['Bust some bugs','What can you do?',...(newsOn()?['What’s worth going to this week?']:[]),'Quiz me on something fun','Help me start one small task','How would you like to look?'].map(q=>el('button',{textContent:q,disabled:busy,onclick:()=>q==='Bust some bugs'?askGame():ask(q)})));
   drawState();
 }
+// ---- bug busting. The bugs always start it: the character only defends and repairs. It's all pretend, runs on this device and never calls a model ----
+let G=null,aim=null;const LENGTHS=[[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes']];
+const BUGS={crawler:{f:'#ff5d73',hp:1,v:34,pts:1,name:'Bug'},shell:{f:'#ffd23f',hp:2,v:24,pts:2,name:'Shell bug, two hits'},dart:{f:'#8bff9e',hp:1,v:66,pts:3,name:'Fast bug'}};
+const bugPic=k=>{const f=BUGS[k].f;return'<svg viewBox="-50 -50 100 100" aria-hidden="true">'+both(L('M-20-12L-38-24M-24 4H-42M-20 18L-36 32',dk(f,.35),6)+L('M-8-26L-18-42',dk(f,.35),5))+O(0,2,27,29,f)+P('M0-27C22-27 27-8 27 2C27 20 16 31 0 31Z',dk(f,.2))+(k==='shell'?P('M-30 4C-30-34 30-34 30 4L22 14H-22Z',dk(f,.45))+P('M-20-4H-6V6H-20ZM8-14H20V-4H8Z',f):P('M-34-4H-18V6H-34ZM16 10H36V18H16Z',lt(f,.4)))+both(P('M-18-8L-4-2L-6 8H-16Z','#12182c')+O(-10,3,3,3,'#fff'))+L('M-9 18L-4 14L0 18L4 14L9 18','#12182c',3)+'</svg>'};
+const quietly=()=>still.matches||S.calm;
+function askGame(){   // the card before a round
+  const g=S.game||{},len=g.len||60;
+  $('wtalk').replaceChildren(el('div',{className:'ans'},el('p',{textContent:'Bugs are sneaking into my world. Tap them and I’ll fix them before they reach me.'}),
+    el('div',{className:'seg',style:'grid-template-columns:repeat(3,minmax(0,1fr));margin:0'},...LENGTHS.map(([n,t])=>{const b=el('button',{textContent:t,onclick:()=>{S.game={...S.game,len:n};store();askGame()}});b.style.background=n===len?'var(--wine)':'var(--rose)';b.setAttribute('aria-pressed',n===len);return b})),
+    el('div',{className:'row'},el('button',{className:'btn grow',textContent:'Start',onclick:()=>startGame(len)}),el('button',{className:'btn alt grow',textContent:'Not now',onclick:()=>drawWorld()}))));
+}
+function startGame(secs){
+  if(G||view!=='world')return;
+  G={left:secs,secs,bugs:[],score:0,fixed:0,shield:5,charge:0,next:.4,help:4,last:0,rounds:(startGame.rounds||0)+1};startGame.rounds=G.rounds;power=false;
+  $('world').classList.add('game');hud();feel('battle');requestAnimationFrame(tick);
+}
+function hud(){
+  $('gtime').textContent=Math.ceil(G.left)+' s';$('gscore').textContent=G.score+(G.score===1?' point':' points');
+  $('gshield').replaceChildren(...Array.from({length:5},(_,n)=>el('i',{className:n<G.shield?'on':''})));$('gshield').setAttribute('aria-label','Shield '+G.shield+' of 5');
+  const full=G.charge>=8;$('gpower').disabled=!full;$('gpower').textContent=full?'Full power!':'Charging '+G.charge+'/8';
+}
+function where(){   // middle of the character inside the arena, and its scale
+  const a=$('arena').getBoundingClientRect(),h=$('hero').getBoundingClientRect();return{x:h.x-a.x+h.width/2,y:h.y-a.y+h.height/2,k:h.height/200,w:a.width,h:a.height};
+}
+function spawn(){
+  const p=where(),r=Math.random(),late=1-G.left/G.secs,k=r<.15+late*.15?'dart':r<.4?'shell':'crawler',side=Math.random();
+  const b={k,hp:BUGS[k].hp,x:side<.4?-20:side<.8?p.w+20:Math.random()*p.w,y:side<.8?Math.random()*p.h*.75:-30,wob:Math.random()*6};
+  b.el=el('button',{className:'bug',ariaLabel:BUGS[k].name,onclick:e=>{e.stopPropagation();if(!e.detail)zap(b)}});b.el.innerHTML=bugPic(k);
+  b.el.onpointerdown=e=>{e.preventDefault();e.stopPropagation();zap(b)};   // on touch, not on release: it's a moving target
+  $('fx').append(b.el);G.bugs.push(b);
+}
+function sparks(x,y,f,n=7){
+  if(quietly())return;
+  for(let i=0;i<n;i++){const s=el('i'),a=i/n*6.28+Math.random(),d=30+Math.random()*34;s.style.cssText=`left:${x-5}px;top:${y-5}px;background:${f}`;$('fx').append(s);
+    s.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) rotate(180deg) scale(.3)`,opacity:0}],{duration:420,easing:'ease-out'}).onfinish=()=>s.remove()}
+}
+function zap(b,helped){
+  if(!G||b.gone||(b.hurt&&performance.now()-b.hurt<90))return;b.hurt=performance.now();
+  const p=where(),e=b.x<p.x?-1:1,sx=p.x+e*25*p.k,sy=p.y-4*p.k,dx=b.x-sx,dy=b.y-sy,d=Math.hypot(dx,dy)||1,reach=Math.min(d,44*p.k);
+  aim={e,turn:Math.atan2(-dx,dy)*180/Math.PI,until:performance.now()+260};
+  const v=$('beam');v.setAttribute('d',`M${sx+dx/d*reach} ${sy+dy/d*reach}L${b.x} ${b.y}`);v.style.stroke=lt(lookOf(current()).color,.35);v.style.opacity=1;clearTimeout(zap.off);zap.off=setTimeout(()=>v.style.opacity=0,130);
+  if(--b.hp>0){b.el.style.opacity=.65;b.x+=dx/d*26;b.y+=dy/d*26;return}
+  fix(b);if(!helped)G.charge=Math.min(8,G.charge+1);hud();
+}
+function fix(b){b.gone=true;b.el.remove();G.bugs=G.bugs.filter(x=>x!==b);G.fixed++;G.score+=BUGS[b.k].pts;sparks(b.x,b.y,BUGS[b.k].f)}
+function burst(){
+  if(!G||G.charge<8)return;G.charge=0;power=true;drawState();for(const b of [...G.bugs])fix(b);hud();
+  const p=where();if(!quietly()){const s=el('i',{className:'wave'});s.style.cssText=`left:${p.x-40}px;top:${p.y-40}px;border-color:${lt(lookOf(current()).inner,.2)}`;$('fx').append(s);s.animate([{transform:'scale(.4)',opacity:1},{transform:'scale(12)',opacity:0}],{duration:650,easing:'ease-out'}).onfinish=()=>s.remove()}
+  setTimeout(()=>{power=false;drawState()},1300);
+}
+function tick(now){
+  if(!G)return;const dt=G.last?Math.max(0,Math.min(.05,(now-G.last)/1000)):0;G.last=now;   // a pause, such as switching apps, doesn't use up the clock
+  const sec=Math.ceil(G.left),p=where(),late=1-G.left/G.secs;G.left-=dt;G.next-=dt;G.help-=dt;
+  if(G.next<=0&&G.bugs.length<8){spawn();G.next=1.25-late*.6}
+  for(const b of [...G.bugs]){
+    const dx=p.x-b.x,dy=p.y-b.y,d=Math.hypot(dx,dy)||1,v=BUGS[b.k].v*(1+late*.6)*dt,side=Math.sin(now/260+b.wob)*v*.7;
+    b.x+=dx/d*v-dy/d*side;b.y+=dy/d*v+dx/d*side;b.el.style.transform=`translate(${(b.x-32).toFixed(1)}px,${(b.y-32).toFixed(1)}px)`;
+    if(d<38*p.k+14){b.gone=true;b.el.remove();G.bugs=G.bugs.filter(x=>x!==b);G.shield--;G.charge=Math.max(0,G.charge-2);sparks(b.x,b.y,'#fff',5);feel('glitch',350);hud();if(G.shield<=0)return endGame()}
+  }
+  if(G.help<=0&&G.bugs.length){G.help=3.5;zap(G.bugs.reduce((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)<Math.hypot(b.x-p.x,b.y-p.y)?a:b),true)}   // it spots one by itself now and then
+  if(mood!=='battle'&&mood!=='glitch')feel('battle');if(quietly())paint();
+  if(G.left<=0)return endGame();if(Math.ceil(G.left)!==sec)hud();
+  requestAnimationFrame(tick);
+}
+function endGame(left){   // left: the person walked away, so no results card
+  if(!G)return;const g=G,held=g.shield>0,old=S.game?.best||0,m=current();G=null;aim=null;power=false;for(const x of [...$('fx').children])if(x.id!=='beamsvg')x.remove();$('beam').style.opacity=0;
+  $('world').classList.remove('game');if(g.score>old)S.game={...S.game,best:g.score};store();
+  if(left){feel('idle');return}
+  feel(held?'cheer':'glitch',1800);drawWorld();
+  $('wtalk').replaceChildren(el('div',{className:'ans'},el('b',{textContent:held?'All clear!':'They got through this time.',style:'font-size:20px'}),
+    el('p',{textContent:`We fixed ${g.fixed} ${g.fixed===1?'bug':'bugs'} for ${g.score} ${g.score===1?'point':'points'}. `+(g.score>old&&old?'That’s a new best!':`Best so far: ${Math.max(old,g.score)}.`)+(g.rounds%3===0?` That was round ${g.rounds}, so this is a good place to stop if you want one.`:'')}),
+    el('div',{className:'row',style:'flex-wrap:wrap'},el('button',{className:'btn grow',textContent:'Play again',onclick:()=>startGame(g.secs)}),el('button',{className:'btn alt grow',textContent:'Done',onclick:()=>{startGame.rounds=0;drawWorld()}})),
+    el('button',{className:'link',textContent:'Tell '+m.name+' how we did',onclick:()=>ask(`We just played the bug busting game in your world. ${held?'We held them off':'They got through your shield'}: ${g.fixed} bugs fixed, ${g.score} points. What did you think?`)})));
+}
+$('gpower').onclick=burst;$('gstop').onclick=()=>{endGame(true);startGame.rounds=0;drawWorld()};
 $('bits').append(...Array.from({length:12},(_,n)=>{const i=el('i'),z=4+n*5%9;i.style.cssText=`left:${(n*37+9)%97}%;width:${z}px;height:${z}px;animation-delay:-${n*1.7}s;animation-duration:${6+n%4}s`;return i}));
-$('arena').onclick=e=>{const r=$('arena').getBoundingClientRect(),edge=Math.max(0,r.width/2-50);walk.to=Math.max(-edge,Math.min(edge,e.clientX-r.left-r.width/2));if(still.matches||S.calm)walk.x=walk.to;feel(mood==='asleep'?'idle':mood==='cheer'?'idle':mood)};
+$('arena').onclick=e=>{const r=$('arena').getBoundingClientRect(),edge=Math.max(0,r.width/2+12-$('hero').offsetWidth*.44);   // so a tail or a waving hand stays on the screen
+  walk.to=Math.max(-edge,Math.min(edge,e.clientX-r.left-r.width/2));if(still.matches||S.calm)walk.x=walk.to;feel(mood==='asleep'?'idle':mood==='cheer'?'idle':mood);if(G&&!quietly())lastTouch=Date.now()};
 $('wout').onclick=()=>go('home');
 $('wpower').onclick=()=>{power=!power;feel('idle');drawWorld()};
 $('wf').onsubmit=e=>{e.preventDefault();const q=$('wq').value;$('wq').value='';ask(q)};
@@ -858,6 +947,7 @@ if(!N&&!A)setInterval(checkWake,2000);
 
 function go(v){
   if(v!=='scroll'&&sit)sit=null;
+  if(G&&v!=='world')endGame(true);
   if(v!==view){if(v!=='ask'&&v!=='world')hush();picking=false;lookSays='';if(v==='home')said=null}
   const wide=matchMedia('(min-width:720px)').matches;
   if(v==='home'&&wide)v='ask';
@@ -899,7 +989,7 @@ function readOut(a){
 function hush(){if(!speaking)return;speaking=null;if(N)N.hush();feel('idle');talk()}
 window.onSpoken=t=>{speaking=null;feel('idle');talk();if(t)flash(t)};
 window.goHome=()=>go('home');
-window.goBack=()=>!$('wake').hidden?0:view==='scroll'?stand():view==='files'&&S.drive==='home'&&here?up():go(view==='edit'?'models':view==='models'||view==='files'||view==='news'?'apps':'home');
+window.goBack=()=>!$('wake').hidden?0:G?$('gstop').onclick():view==='scroll'?stand():view==='files'&&S.drive==='home'&&here?up():go(view==='edit'?'models':view==='models'||view==='files'||view==='news'?'apps':'home');
 
 function clock(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/i,'');$('date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}
 

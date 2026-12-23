@@ -144,6 +144,20 @@ time.sleep(1)
 check("it powers up while thinking", js("getComputedStyle(document.querySelector('#hero .au')).display") != "none")
 shot("6-power")
 js("feel('idle')")
+box = js("""(()=>{const w=innerWidth;return [...document.querySelectorAll('#hero .tl,#hero .a1,#hero .a2')].every(e=>{const r=e.getBoundingClientRect();return r.left>=-6&&r.right<=w+6})})()""")
+check("nothing hangs off the edge when it walks to the side", box)
+js("document.getElementById('arena').dispatchEvent(new MouseEvent('click',{clientX:innerWidth/2,clientY:500,bubbles:true}));startGame(20)")
+time.sleep(5)
+shot("7-game")
+spot = js("(()=>{const b=document.querySelector('.bug');if(!b)return null;const r=b.getBoundingClientRect();return [(r.x+32)*devicePixelRatio,(r.y+32)*devicePixelRatio]})()")
+check("bugs show up", bool(spot))
+for _ in range(12):   # tap like a person would, wherever a bug is right now
+    at = js("(()=>{const b=[...document.querySelectorAll('.bug')].map(b=>b.getBoundingClientRect()).find(r=>r.x>0&&r.right<innerWidth&&r.y>0);return b?[(b.x+32)*devicePixelRatio,(b.y+32)*devicePixelRatio]:null})()")
+    if at:
+        sh(f"input tap {int(at[0])} {int(at[1]) + inset}")
+check("tapping bugs scores", wait(lambda: js("parseInt(document.getElementById('gscore').textContent)") > 0, 5))
+check("the round ends by itself", wait(lambda: js("!document.getElementById('world').classList.contains('game')&&/bugs? for/.test(document.getElementById('wtalk').textContent)"), 60), js("document.getElementById('wtalk').textContent"))
+shot("8-result")
 js("goHome()")
 
 # Models that never answer must not hold anything else up, and must let go when told to.
