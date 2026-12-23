@@ -106,7 +106,8 @@ check("tapping Add your first model shows the form", js(SEEN) == "edit 15/15", j
 for v in js("[...document.querySelectorAll('.view')].map(s=>s.id)"):
     js(f"go('{v}')")
     time.sleep(.7)
-    check(f"screen '{v}' is visible", js(SEEN) == f"{v} 15/15", js(SEEN))
+    want = "home" if v == "world" else v   # with no AI yet there is nobody to visit, so it goes home
+    check(f"screen '{v}' is visible", js(SEEN) == f"{want} 15/15", js(SEEN))
     shot("screen-" + v)
 js("goHome()")
 
@@ -132,7 +133,17 @@ time.sleep(3)
 js("jackIn()")
 time.sleep(3)
 check("jacking in shows the full body", js("[document.querySelectorAll('#hero .l1,#hero .l2,#hero .a1,#hero .a2').length,document.getElementById('hero').getBoundingClientRect().height>150]") == [4, True])
+check("the whole world is visible", js(SEEN) == "world 15/15", js(SEEN))
 shot("5-inside")
+js("""(()=>{const a=document.getElementById('arena'),r=a.getBoundingClientRect();a.dispatchEvent(new MouseEvent('click',{clientX:r.right-60,clientY:r.bottom-20,bubbles:true}))})()""")
+time.sleep(3)
+moved = js("(()=>{const h=document.getElementById('hero').getBoundingClientRect(),a=document.getElementById('arena').getBoundingClientRect();return h.x+h.width/2-a.x-a.width/2})()")
+check("it walks to where you tap", (moved or 0) > 40, moved)
+js("feel('thinking')")
+time.sleep(1)
+check("it powers up while thinking", js("getComputedStyle(document.querySelector('#hero .au')).display") != "none")
+shot("6-power")
+js("feel('idle')")
 js("goHome()")
 
 # Models that never answer must not hold anything else up, and must let go when told to.
